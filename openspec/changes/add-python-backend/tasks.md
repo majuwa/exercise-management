@@ -4,7 +4,7 @@
 
 - [x] 1.1 Read PDF, DOCX, PPTX, Markdown and text and split them into tasks; verify with one sample per type
 - [x] 1.2 Read DOC and PPT through LibreOffice; verify with converted samples
-- [ ] 1.3 Read DOC on a Mac without LibreOffice; verify on the macOS runner
+- [x] 1.3 Read DOC on a Mac without LibreOffice; verify on the macOS runner
 - [x] 1.4 Search tasks locally; verify that related words match and unrelated ones do not
 - [ ] 1.5 Read five to ten real worksheets and correct what is misread
 
