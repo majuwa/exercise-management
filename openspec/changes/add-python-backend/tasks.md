@@ -27,7 +27,7 @@
 ## 5. Interface
 
 - [x] 5.1 Build the window with all steps from folder to PDF; verify with simulated clicks
-- [ ] 5.2 Open the real window on a Mac; verify on the macOS runner
+- [x] 5.2 Open the real window on a Mac; verify on the macOS runner
 
 ## 6. Later
 
