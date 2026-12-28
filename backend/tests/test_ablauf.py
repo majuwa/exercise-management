@@ -7,6 +7,7 @@ import pytest
 from conftest import aufgabe
 from typer.testing import CliRunner
 
+from uebungsblatt import einstellungen, erzeugen
 from uebungsblatt.cli import app
 
 
@@ -142,3 +143,11 @@ def test_fehler_in_der_datei(material, anbieter, inhalt, meldung):
     (material / "uebung.toml").write_text(inhalt, "utf-8")
     assert meldung in uebung("los", material, code=1).replace("\n", " ")
     assert anbieter.gesendet == []
+
+
+@pytest.mark.parametrize("gewaehlt", ["M", "mathematik", "SEK1-M-V2"])
+@pytest.mark.parametrize("eingelesen", ["M", "Mathematik", ""])
+def test_fach_als_kuerzel_name_oder_kennung(material, eingelesen, gewaehlt):
+    e = einstellungen.lade()
+    erzeugen.sammlung(e).einlesen([material], "eigen", eingelesen, "6")
+    assert erzeugen.vorschlaege(e, "Brüche", fach=gewaehlt, klasse="6", niveaus=["G"])[1]

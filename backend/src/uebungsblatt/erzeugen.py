@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from . import einstellungen as ein
 from .bildungsplan import finde_standards, lade, nenne_standards, waehle_plan
 from .ki import Inhalt, Modell, Zugang, lies_antwort, schaetze, schema, schreibe_anfrage
-from .modelle import Bezug, Blatt, Fehler, Niveau
+from .modelle import Bezug, Bildungsplan, Blatt, Fehler, Niveau
 from .sammlung import Sammlung, Treffer
 
 MAX_ZEICHEN = 4000
@@ -62,16 +62,16 @@ def waehle_vorlagen(treffer: list[Treffer], hoechstens: int) -> tuple[list[Treff
     return frei, sum(t.herkunft == "verlag" for t in gut)
 
 
-def _passende(s: Sammlung, wunsch: str, klasse: str, fach: str, fachname: str) -> list[Treffer]:
-    # Dateien können mit dem Kürzel oder dem Namen des Fachs eingelesen worden sein.
-    namen = {fach.lower(), fachname.lower(), ""}
+def _passende(s: Sammlung, wunsch: str, klasse: str, fach: str, plan: Bildungsplan | None) -> list[Treffer]:
+    # Dateien können mit dem Kürzel oder dem Namen des Fachs eingelesen worden sein, das Fenster nennt die Kennung des Plans.
+    namen = {n.lower() for n in (fach, "", *((plan.id, plan.code, plan.fach) if plan else ()))}
     return [t for t in s.suche(wunsch, klasse=klasse) if t.fach.lower() in namen]
 
 
 def vorschlaege(e: ein.Einstellungen, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau]) -> tuple[list[Bezug], list[Treffer]]:
     """Bis zu acht Standards und zwölf Aufgaben zum Auswählen, beste zuerst. Verlagsmaterial ist dabei, darf aber nicht gesendet werden."""
     plan = waehle_plan(lade(e.pfad), fach)
-    aufgaben = [t for t in _passende(sammlung(e), wunsch, klasse, fach, plan.fach) if t.titel != "Vorspann"]
+    aufgaben = [t for t in _passende(sammlung(e), wunsch, klasse, fach, plan) if t.titel != "Vorspann"]
     return finde_standards(plan, wunsch, klasse, niveaus, 8), aufgaben[:12]
 
 
@@ -79,7 +79,7 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
           vorlagen: int = 3, aufgaben: list[int] | None = None, standards: list[str] | None = None) -> Vorhaben:
     plaene = lade(e.pfad)
     bezuege: list[Bezug] = []
-    fachname = fach
+    plan, fachname = None, fach
     if plaene or standards:
         plan = waehle_plan(plaene, fach)
         fachname = plan.fach
@@ -94,7 +94,7 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
         if gesperrt := [t.id for t in gewaehlt if t.herkunft == "verlag"]:
             raise Fehler(f"Aufgabe {gesperrt[0]} ist Verlagsmaterial und wird nicht an die KI gesendet. Beschreibe die Art der Aufgabe stattdessen im Wunsch.")
     else:
-        gewaehlt, verlag = waehle_vorlagen(_passende(s, wunsch, klasse, fach, fachname), vorlagen)
+        gewaehlt, verlag = waehle_vorlagen(_passende(s, wunsch, klasse, fach, plan), vorlagen)
 
     inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt])
     modell = next((m for m in zugang.modelle() if m.id == e.modell), None)

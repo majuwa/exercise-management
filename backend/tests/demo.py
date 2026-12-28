@@ -1,0 +1,88 @@
+"""Startet die Oberfläche im Browser mit Beispielmaterial und nachgestellter KI. Kostet nichts und berührt keine echten Daten.
+
+    uv run python tests/demo.py [PORT]
+
+Alles liegt in einem Wegwerfordner. Nur die KI ist nachgestellt; Bildungspläne kommen wirklich von der Webseite.
+"""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+import httpx
+from conftest import FIXTURES, FalscherAnbieter
+
+from uebungsblatt import dienst, gui, ki
+
+MATERIAL = {
+    "brueche-ueben.md": """Aufgabe 1: Brüche addieren
+Addiere und kürze, wenn möglich.
+a) $\\frac{1}{4}+\\frac{2}{4}$
+b) $\\frac{1}{6}+\\frac{3}{6}$
+
+Aufgabe 2: Brüche vergleichen
+Setze <, > oder = ein.
+a) $\\frac{1}{2}$ ___ $\\frac{3}{4}$
+
+Aufgabe 3: Brüche im Alltag
+In einer Klasse mit 24 Kindern kommen $\\frac{3}{8}$ mit dem Rad. Wie viele Kinder sind das?
+""",
+    "umfang-rechteck.txt": "Aufgabe 1: Umfang\nBerechne den Umfang eines Rechtecks mit a = 5 cm und b = 3 cm.\nAufgabe 2: Zaun\nEin Garten ist 12 m lang und 8 m breit. Wie lang wird der Zaun?",
+    "uebung.toml": 'fach = "M"\nklasse = "6"\nherkunft = "eigen"\n',
+    "Schulbuch/uebung.toml": 'herkunft = "verlag"\n',
+    "Schulbuch/seite-42.txt": "Aufgabe 1: Brüche am Zahlenstrahl\nZeichne einen Zahlenstrahl und trage die Brüche ein.\nAufgabe 2: Gemischte Zahlen\nSchreibe als Bruch.",
+}
+
+
+def _aufgabe(titel: str, auftrag: str, zeilen: int, **niveaus: list[tuple[str, str]]) -> dict:
+    return {"titel": titel, "auftrag": auftrag, "zeilen": zeilen,
+            "niveaus": {n: {"zusatz": "", "items": [{"f": f, "l": lo} for f, lo in items]} for n, items in niveaus.items()}}
+
+
+# Die zweite Lösung für G ist absichtlich falsch, damit man den Hinweis der App sieht.
+ANTWORT = [
+    _aufgabe("Tore im Turnier", "Addiere die Brüche.", 0,
+             G=[(r"$\frac{1}{5}+\frac{2}{5}=$ ___", r"$\frac{3}{5}$"), (r"$\frac{3}{8}+\frac{1}{8}=$ ___", r"$\frac{4}{16}$")],
+             M=[(r"$\frac{1}{2}+\frac{1}{4}=$ ___", r"$\frac{3}{4}$"), (r"$\frac{2}{3}+\frac{1}{6}=$ ___", r"$\frac{5}{6}$")],
+             E=[(r"$\frac{2}{3}+\frac{3}{4}=$ ___", r"$\frac{17}{12}$"), (r"$1\frac{1}{2}+\frac{2}{5}=$ ___", r"$\frac{19}{10}$")]),
+    _aufgabe("Auf der Tribüne", "Rechne und antworte mit einem Satz.", 3,
+             G=[(r"Von den Fans sind $\frac{2}{6}$ Kinder und $\frac{3}{6}$ Eltern. Welcher Anteil ist das zusammen?", r"Zusammen sind es $\frac{5}{6}$.")],
+             M=[(r"Von 60 Plätzen sind $\frac{3}{4}$ besetzt. Wie viele Plätze sind frei?", "15 Plätze sind frei.")],
+             E=[(r"Am Samstag sind $\frac{2}{5}$ der 240 Plätze besetzt, am Sonntag $\frac{5}{8}$. Wie viele Fans kommen am Sonntag mehr?", "Am Sonntag kommen 54 Fans mehr.")]),
+    _aufgabe("Pause", "Kürze so weit wie möglich.", 0,
+             G=[(r"$\frac{2}{4}=$ ___", r"$\frac{1}{2}$"), (r"$\frac{3}{9}=$ ___", r"$\frac{1}{3}$")],
+             M=[(r"$\frac{6}{8}=$ ___", r"$\frac{3}{4}$"), (r"$\frac{10}{15}=$ ___", r"$\frac{2}{3}$")],
+             E=[(r"$\frac{18}{24}=$ ___", r"$\frac{3}{4}$"), (r"$\frac{42}{56}=$ ___", r"$\frac{3}{4}$")]),
+]
+
+
+class DemoAnbieter(FalscherAnbieter):
+    """Antwortet auf jede Anfrage mit demselben Blatt, gekürzt auf die gewünschte Zahl von Aufgaben."""
+
+    def __call__(self, r: httpx.Request) -> httpx.Response:
+        if not r.url.path.endswith("/models"):
+            schema = json.loads(r.content)["response_format"]["json_schema"]["schema"]
+            niveaus = schema["properties"]["aufgaben"]["items"]["properties"]["niveaus"]["properties"]
+            self.antworten.append([a | {"niveaus": {n: a["niveaus"][n] for n in niveaus}} for a in ANTWORT])
+        return super().__call__(r)
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
+    with tempfile.TemporaryDirectory(prefix="uebungsblatt-demo-") as heim:
+        os.environ.update(HOME=heim, USERPROFILE=heim, UEBUNGSBLATT_DATEN=f"{heim}/daten", UEBUNGSBLATT_EDEN_KEY="demo")
+        mathe = Path(heim, "Documents", "Mathe")
+        for name, text in MATERIAL.items():
+            (mathe / name).parent.mkdir(parents=True, exist_ok=True)
+            (mathe / name).write_text(text, "utf-8")
+        shutil.copy(FIXTURES / "brueche.docx", mathe)
+        shutil.copy(FIXTURES / "scan.pdf", mathe)
+        falsch = httpx.MockTransport(DemoAnbieter())
+        dienst.Zugang = lambda a, s="": ki.Zugang(a, s, transport=falsch)
+        gui.native.find_open_port = lambda *a: port
+        gui.secrets.token_urlsafe = lambda n: "demo"
+        print(f"Demo: http://127.0.0.1:{port}/?k=demo   Beispielmaterial: ~/Documents/Mathe")
+        gui.starte(fenster=False)

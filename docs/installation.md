@@ -1,5 +1,7 @@
 # Installation und erste Schritte
 
+> Gilt nur für die frühere Electron-App, die gerade nicht weiterentwickelt wird. Für die aktuelle Version siehe [Handbuch](handbuch.md).
+
 Die App läuft auf MacBooks mit Apple-Chip (M1 oder neuer).
 
 ## Installieren
