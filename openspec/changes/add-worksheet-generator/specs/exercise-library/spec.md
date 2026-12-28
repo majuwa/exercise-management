@@ -38,6 +38,13 @@ The system SHALL NOT send the text of publisher material to a model.
 - **WHEN** the teacher selects publisher material as a starting point
 - **THEN** the system explains why its text cannot be sent and offers to describe the task type in the teacher's own words instead
 
+### Requirement: Search exercise text
+The system SHALL let the teacher search the text of their exercises locally, without using a model.
+
+#### Scenario: Keyword search
+- **WHEN** the teacher searches for "Bruchrechnung" without an internet connection
+- **THEN** the exercises containing that word are listed
+
 ### Requirement: Tag and find exercises
 The system SHALL let the teacher tag exercises with subject, class and topic, and filter by them.
 

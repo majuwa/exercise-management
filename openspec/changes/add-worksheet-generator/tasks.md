@@ -5,7 +5,8 @@
 - [ ] 1.1 Create the Python project with uv, a FastAPI server bound to `127.0.0.1`, and an empty German start page; verify that a test receives the page
 - [ ] 1.2 Add the start token and the `Host` and `Origin` checks; verify with tests that foreign origins and missing tokens are refused
 - [ ] 1.3 Add data folder handling for `~/Unterricht` with a configurable path; verify with tests that existing files are never overwritten
-- [ ] 1.4 Add GitHub Actions running lint and tests on macOS and Linux; verify that both jobs pass
+- [ ] 1.4 Add GitHub Actions running lint and tests on macOS and Linux, with browser tests in WebKit; verify that both jobs pass
+- [ ] 1.5 Show the page in a native window and package it as a `.app`; verify that the bundle starts on the macOS runner and that quitting ends the server
 
 ## 2. Worksheet model and PDF
 
@@ -27,7 +28,7 @@
 - [ ] 4.1 Extract text from PDF, DOCX, Markdown and text files and detect scans; verify with one sample per type
 - [ ] 4.2 Split files into selectable parts; verify that an eight-task sample yields eight parts
 - [ ] 4.3 Add rights marks, with publisher material as the default, and tags; verify that publisher text can never enter a request
-- [ ] 4.4 Build the library page; verify importing, marking and filtering with a browser test
+- [ ] 4.4 Build the library page with keyword search; verify importing, marking, searching and filtering with a browser test
 
 ## 5. Model access and generation
 
@@ -44,7 +45,7 @@
 - [ ] 6.1 Build the page for selecting, instructing, previewing and generating; verify with a browser test against the fake server
 - [ ] 6.2 Add editing, single-task regeneration and solution confirmation; verify that hand edits to other tasks remain
 - [ ] 6.3 Save, reopen and export worksheets offline; verify with the network disabled
-- [ ] 6.4 Add `Start.command` and a German installation guide with screenshots; verify start-up on the macOS runner
+- [ ] 6.4 Attach the packaged app as a disk image to a GitHub release and write a German installation guide; verify that the image opens and the app starts on the macOS runner
 
 ## 7. Integration check
 

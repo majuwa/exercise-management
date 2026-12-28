@@ -14,23 +14,34 @@ See `proposal.md` for the motivation. The repository has no application code. Th
 **Goals:**
 
 - One model call per worksheet, with everything else done locally.
-- A teacher can install and start the app without knowing Python.
+- A teacher can install the app by dragging it into the Applications folder.
 - The curriculum text in the app is the ministry's wording, never a model's paraphrase.
 
 **Non-Goals:**
 
-- Embeddings, vector search or agents. Teachers pick the standards themselves, so retrieval would only add cost and errors.
+- Embeddings, vector search or agents.
 - A hosted service.
 
 ## Decisions
 
-### Local web app in Python
+### Desktop app with the browser engine built into macOS
 
-A Python 3.12 server built with FastAPI listens on `127.0.0.1` only and serves a German single-page interface in plain HTML, CSS and JavaScript. A double-clickable `Start.command` installs uv if the teacher agrees, starts the server and opens the browser.
+The app is a `.app` bundle with its own window. The interface is a German single page in plain HTML, CSS and JavaScript, shown by pywebview in the WebKit engine that macOS already provides. A Python 3.12 server built with FastAPI runs inside the app and serves that page. PyInstaller builds the bundle on a macOS runner, for Apple silicon first.
 
-Python is chosen because the curriculum converter already exists in Python and the PDF readers are mature. Electron or Tauri would give a more native window but add a second language and a build pipeline. A SwiftUI app would need a rewrite of the converter. A packaged `.app` can follow once the workflow has proven itself.
+| Option | Why not |
+|--------|---------|
+| Electron, as in VS Code and Joplin | Ships a complete Chromium, and the Python parts for curriculum import and PDF would have to be bundled as well or rewritten |
+| Tauri | Uses the system engine too, but adds Rust and still needs Python bundled |
+| SwiftUI | Most native, but needs a rewrite and only ever runs on Apple devices |
+| Page in the normal browser | Least work, but needs a start script and feels less like an app |
 
-The server checks the `Host` and `Origin` headers and requires a token created at start, so that other websites open in the browser cannot trigger paid requests.
+Keeping the interface as a web page means it can be tested in a normal browser and moved to Electron or Tauri later without being rewritten.
+
+The internal server listens on `127.0.0.1` with a random port. It checks the `Host` and `Origin` headers and requires a token created at start, so that websites open in the teacher's browser cannot trigger paid requests.
+
+### Selection by the teacher instead of RAG
+
+Curricula and exercises are not embedded or retrieved automatically. The teacher selects standards and tasks, helped by filters and a local keyword search, and only that selection is sent. Automatic retrieval would add an indexing step, tokens for passages that may not fit, and the risk of using the wrong standard. If a library outgrows keyword search, a local semantic index can be added for finding exercises without changing what is sent.
 
 ### Files instead of a database
 
@@ -96,5 +107,6 @@ Models make arithmetic mistakes. Simple calculations with one numeric answer are
 - [A PDF layout breaks the fallback] → Self-checks, visible unconfirmed entries, and manual correction.
 - [Cheap models write weak German or wrong solutions] → Compare models on fixed sample requests before setting a default, recompute simple results, and require confirmation.
 - [Teachers mark publisher material as their own] → The safe mark is the default and the import explains the rule. The app cannot verify the claim.
-- [macOS blocks a downloaded start script] → The installation guide shows how to allow it. A signed app needs a paid Apple developer account.
-- [Mac-only parts cannot be tested in a Linux environment] → CI runs the test suite and a start-up check on a macOS runner.
+- [macOS blocks the unsigned app at first start] → The installation guide shows how to allow it once. Avoiding the warning needs a paid Apple developer account.
+- [WebKit behaves differently from the Chromium used in browser tests] → The browser tests also run in WebKit.
+- [Mac-only parts cannot be tested in a Linux environment] → CI runs the test suite and starts the packaged app on a macOS runner.
