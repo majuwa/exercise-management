@@ -16,10 +16,11 @@
 
 ## 3. Curriculum library
 
-- [ ] 3.1 Bring the existing converter into the project and read existing Markdown curricula; verify against a stored sample
-- [ ] 3.2 Support the mathematics V2 and one V3.0 PDF; verify at least ten standards of each word for word against the PDF
-- [ ] 3.3 Add the import report, unconfirmed entries, correction and version labels; verify with a deliberately damaged sample
-- [ ] 3.4 Build the page for filtering, searching and selecting standards; verify with a browser test
+- [ ] 3.1 Read V1 and V2 curriculum pages from the website; verify at least ten mathematics and ten religious education standards word for word against the site
+- [ ] 3.2 Read V3.0 curriculum pages; verify at least ten biology standards word for word against the site
+- [ ] 3.3 Bring in the existing PDF converter as fallback, fix its error on mathematics, and read existing Markdown curricula; verify that PDF and website imports of mathematics agree or that differences are marked as unconfirmed
+- [ ] 3.4 Add the import report, unconfirmed entries, correction and version labels; verify with a deliberately damaged sample
+- [ ] 3.5 Build the page for filtering, searching and selecting standards; verify with a browser test
 
 ## 4. Exercise library
 
@@ -47,4 +48,4 @@
 
 ## 7. Integration check
 
-- [ ] 7.1 Run the whole workflow with a real curriculum PDF, a real exercise and a real key; verify the PDFs and compare actual cost with the estimate
+- [ ] 7.1 Run the whole workflow with a curriculum imported from the website, a real exercise and a real key; verify the PDFs and compare actual cost with the estimate

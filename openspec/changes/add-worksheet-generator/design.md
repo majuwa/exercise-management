@@ -36,9 +36,17 @@ The server checks the `Host` and `Origin` headers and requires a token created a
 
 Data lives in `~/Unterricht`, using the folders `bildungsplan/`, `vorlagen/` and `material/` that the teacher's existing planning workflow uses. Worksheets are JSON files next to their PDFs. The monthly cost log is a local file. One teacher's library is small enough to load into memory. SQLite was considered and would only make the files harder to inspect and back up.
 
-### Curriculum import by rules
+### Curriculum import from the website, PDF as fallback
 
-The importer builds on the teacher's existing converter, which reads the three level columns by position and checks its own numbering. That converter has been tested on Protestant religious education only. Mathematics (V2) and one V3.0 subject are added as test cases. If a layout cannot be read reliably, the import marks entries as unconfirmed.
+The importer reads the public pages of bildungsplaene-bw.de. A check on 28 December 2026 found that they are a better source than the PDFs:
+
+- Mathematics (V2) and Protestant religious education (V1) use one page per competence area. Each table cell carries an identifier with subject, class band, standard number and level.
+- Formulas in mathematics are present as LaTeX.
+- Biology (V3.0) uses a different structure on a single page, again with number and level in every cell.
+
+The app therefore needs two HTML readers, one for V1 and V2 and one for V3.0. Imports run only when the teacher asks, one page at a time with a pause, and the result is stored.
+
+The PDF fallback builds on the teacher's existing converter. That converter was tested on Protestant religious education and stopped with an error on the mathematics PDF, so it needs work before it can serve other subjects. Entries that cannot be read reliably are marked as unconfirmed.
 
 ### One compact request
 
@@ -84,7 +92,8 @@ Models make arithmetic mistakes. Simple calculations with one numeric answer are
 
 ## Risks / Trade-offs
 
-- [A PDF layout breaks the importer] → Self-checks, visible unconfirmed entries, and manual correction.
+- [The website changes its structure] → Stored curricula stay usable, tests run against saved pages, and the PDF import remains.
+- [A PDF layout breaks the fallback] → Self-checks, visible unconfirmed entries, and manual correction.
 - [Cheap models write weak German or wrong solutions] → Compare models on fixed sample requests before setting a default, recompute simple results, and require confirmation.
 - [Teachers mark publisher material as their own] → The safe mark is the default and the import explains the rule. The app cannot verify the claim.
 - [macOS blocks a downloaded start script] → The installation guide shows how to allow it. A signed app needs a paid Apple developer account.
