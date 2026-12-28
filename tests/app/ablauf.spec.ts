@@ -185,7 +185,8 @@ test('vom leeren Start bis zum PDF', async () => {
     const pdf = await getDocument({ data: new Uint8Array(readFileSync(join(pdfs, name))), verbosity: 0 }).promise
     let text = ''
     for (let n = 1; n <= pdf.numPages; n++) text += (await (await pdf.getPage(n)).getTextContent()).items.map((i) => ('str' in i ? i.str : '')).join(' ')
-    return text
+    // macOS schreibt andere Wortabstände in die PDF als Linux.
+    return text.replace(/\s+/g, ' ')
   }
   const g = await pdfText('Brüche im Zoo – G.pdf')
   expect(g).toContain('Aufgabe 1')
