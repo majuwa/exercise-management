@@ -12,9 +12,9 @@ The rules for requests, cost limits, curriculum pages and checking results were 
 
 ## Decisions
 
-### Backend functions, thin command line
+### Two thin interfaces over shared services
 
-`cli.py` only reads options and prints. Everything else is in modules without output, so an interface can use the same functions.
+`cli.py` and `gui.py` only handle input and output and do not share code with each other. Steps that belong together, such as generate, store and typeset, are in `dienst.py`, which both use. Everything below has no output and never imports an interface; a test checks this.
 
 ### Typst instead of Asciidoctor
 

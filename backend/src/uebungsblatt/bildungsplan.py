@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import unquote, urljoin
 
+import httpx
 from bs4 import BeautifulSoup, Tag
 from pydantic import BaseModel, ValidationError
 
@@ -153,6 +154,21 @@ def pruefe(bereiche: list[Bereich]) -> list[Meldung]:
             if s.unsicher:
                 aus.append(Meldung(ort=ort, text=f"Standard ({s.nr or '?'}) ließ sich nicht vollständig lesen und wird nicht verwendet.", url=b.url))
     return aus
+
+
+def netz() -> Laden:
+    """Holt Seiten von der Webseite des Bildungsplans."""
+    http = httpx.Client(timeout=30, follow_redirects=True)
+
+    def laden(url: str) -> str:
+        try:
+            r = http.get(url)
+            r.raise_for_status()
+        except httpx.HTTPError as e:
+            raise Fehler("bildungsplaene-bw.de ist nicht erreichbar.") from e
+        return r.text
+
+    return laden
 
 
 def importiere(fach: FachEintrag, laden: Laden, pause: float = 0.3) -> Bildungsplan:

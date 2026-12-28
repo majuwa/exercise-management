@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from uebungsblatt import bildungsplan as bp
-from uebungsblatt import cli, gui, ki
+from uebungsblatt import cli, dienst, ki
 
 FIXTURES = Path(__file__).parents[2] / "tests" / "fixtures"
 
@@ -43,8 +43,7 @@ class FalscherAnbieter:
 @pytest.fixture
 def anbieter(monkeypatch):
     f = FalscherAnbieter()
-    for modul in (cli, gui):
-        monkeypatch.setattr(modul, "Zugang", lambda a, s="": ki.Zugang(a, s, transport=httpx.MockTransport(f)))
+    monkeypatch.setattr(dienst, "Zugang", lambda a, s="": ki.Zugang(a, s, transport=httpx.MockTransport(f)))
     return f
 
 

@@ -1,17 +1,16 @@
-"""Kommandozeile. Enthält nur Ein- und Ausgabe; eine spätere Oberfläche nutzt dieselben Funktionen."""
+"""Kommandozeile. Enthält nur Ein- und Ausgabe; die Abläufe stehen in dienst.py."""
 
 import functools
 from pathlib import Path
 from typing import Annotated
 
-import httpx
 import typer
 from pydantic import ValidationError
 
-from . import auftrag, bildungsplan, erzeugen, satz
+from . import auftrag, bildungsplan, dienst, erzeugen, satz
 from . import einstellungen as ein
-from .ki import Zugang
 from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Herkunft
+from .texte import geld
 
 app = typer.Typer(help="Neue Arbeitsblätter aus eigenen Arbeitsblättern und dem Bildungsplan.", no_args_is_help=True, pretty_exceptions_enable=False, add_completion=False)
 plan_app = typer.Typer(help="Bildungspläne laden und durchsuchen.", no_args_is_help=True)
@@ -35,10 +34,6 @@ def meldet(f):
             raise typer.Exit(1) from None
 
     return huelle
-
-
-def geld(x: float) -> str:
-    return f"{x * 100:.2g} US-Cent".replace(".", ",") if x < 1 else f"{x:.2f} $".replace(".", ",")
 
 
 @app.command()
@@ -117,9 +112,8 @@ def _auftrag(**felder) -> auftrag.BlattAuftrag:
 
 def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int] | None, vorschau: bool, ja: bool, frisch: bool) -> None:
     layout = a.layout or e.layout
-    if layout not in satz.layouts(e.pfad):
-        raise Fehler(f"Das Layout „{layout}“ gibt es nicht. Vorhanden: {', '.join(satz.layouts(e.pfad))}")
-    zugang = Zugang(e.anbieter, "" if vorschau else ein.schluessel(e.anbieter))
+    dienst.pruefe_layout(e, layout)
+    zugang = dienst.zugang(e, mit_schluessel=not vorschau)
     v = erzeugen.plane(e, zugang, a.wunsch, fach=a.fach or "", klasse=a.klasse or "", niveaus=auftrag.lies_niveaus(a.niveau), anzahl=a.anzahl,
                       vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None)
 
@@ -143,9 +137,7 @@ def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int]
         typer.echo("Nicht gesendet.")
         return
 
-    erg = erzeugen.erzeuge(v, zugang, e.limit, frisch)
-    ordner = erzeugen.lege_ab(erg.blatt, e.pfad)
-    satz.setze(erg.blatt, ordner, e.pfad, layout)
+    erg, ordner = dienst.erstelle(e, v, zugang, layout, frisch)
     typer.secho(f"Fertig: {ordner}", fg="green")
     typer.echo("Aus dem Speicher, ohne neue Kosten. Mit --frisch entsteht ein neues Blatt." if erg.aus_speicher else f"Kosten: {'etwa ' if erg.geschaetzt else ''}{geld(erg.kosten)}")
     if erg.fehlend:
@@ -222,20 +214,6 @@ def pdf(ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts"
 
 # --- Bildungsplan ---
 
-def netz():
-    http = httpx.Client(timeout=30, follow_redirects=True)
-
-    def laden(url: str) -> str:
-        try:
-            r = http.get(url)
-            r.raise_for_status()
-        except httpx.HTTPError as e:
-            raise Fehler("bildungsplaene-bw.de ist nicht erreichbar.") from e
-        return r.text
-
-    return laden
-
-
 @app.command()
 @meldet
 def start(browser: Annotated[bool, typer.Option("--browser", help="im Browser statt in einem eigenen Fenster")] = False):
@@ -249,7 +227,7 @@ def start(browser: Annotated[bool, typer.Option("--browser", help="im Browser st
 @meldet
 def plan_faecher():
     """Alle Fächer der Sekundarstufe I mit Kürzel und Fassung."""
-    for f in bildungsplan.lies_faecher(netz()(bildungsplan.LISTE)):
+    for f in dienst.faecher():
         typer.echo(f"{f.code:<8} {f.version:<6} {f.fach}" + ("" if f.lesbar else "  (nur als PDF, nicht ladbar)"))
 
 
@@ -257,14 +235,12 @@ def plan_faecher():
 @meldet
 def plan_laden(kuerzel: str, fassung: Annotated[str | None, typer.Option(help="z. B. V2")] = None):
     """Einen Fachplan laden, z. B. „uebung plan laden M --fassung V2“."""
-    laden = netz()
-    passend = [f for f in bildungsplan.lies_faecher(laden(bildungsplan.LISTE)) if f.code == kuerzel.upper() and fassung in (None, f.version)]
+    passend = [f for f in dienst.faecher() if f.code == kuerzel.upper() and fassung in (None, f.version)]
     if not passend:
         raise Fehler(f"„{kuerzel}“ wurde nicht gefunden. „uebung plan faecher“ zeigt alle Kürzel.")
     if len(passend) > 1:
         raise Fehler(f"Von {passend[0].fach} gibt es mehrere Fassungen: {', '.join(f.version for f in passend)}. Bitte eine mit --fassung wählen.")
-    p = bildungsplan.importiere(passend[0], laden)
-    bildungsplan.speichere(p, ein.lade().pfad)
+    p = dienst.lade_plan(ein.lade(), passend[0])
     typer.secho(f"{p.fach} ({p.version}): {sum(len(b.standards) for b in p.bereiche)} Standards geladen.", fg="green")
     for m in p.meldungen:
         typer.secho(f"  {m.ort}: {m.text}", fg="yellow")
@@ -315,7 +291,7 @@ def schluessel(anbieter: Anbieter):
 @meldet
 def modelle(filter_: Annotated[str, typer.Argument(metavar="FILTER")] = ""):
     """Verfügbare Modelle mit Preis, günstigste zuerst."""
-    for m in [m for m in Zugang(ein.lade().anbieter).modelle() if filter_.lower() in m.id.lower()][:40]:
+    for m in [m for m in dienst.zugang(ein.lade(), mit_schluessel=False).modelle() if filter_.lower() in m.id.lower()][:40]:
         typer.echo(f"{m.id:<50} {m.preis_ein * 1e6:>7.2f} $ / {m.preis_aus * 1e6:>7.2f} $ je Million Token")
 
 
@@ -339,8 +315,7 @@ def einstellen(
     if limit is not None:
         e.limit = limit
     if layout:
-        if layout not in satz.layouts(e.pfad):
-            raise Fehler(f"Das Layout „{layout}“ gibt es nicht.")
+        dienst.pruefe_layout(e, layout)
         e.layout = layout
     ein.speichere(e)
     summe, anfragen = ein.kosten_monat()

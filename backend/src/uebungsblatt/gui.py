@@ -1,4 +1,4 @@
-"""Grafische Oberfläche in einem eigenen Fenster. Nutzt dieselben Funktionen wie die Kommandozeile."""
+"""Grafische Oberfläche in einem eigenen Fenster. Enthält nur Anzeige und Eingabe; die Abläufe stehen in dienst.py."""
 
 import base64
 import secrets
@@ -9,11 +9,11 @@ import typer
 from nicegui import app, native, run, ui
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bildungsplan, erzeugen, satz
+from . import bildungsplan, dienst, erzeugen, satz
 from . import einstellungen as ein
-from .cli import geld, netz
 from .ki import ANBIETER, Zugang
 from .modelle import NIVEAUS, Aufgabe, Blatt, Fehler, Item
+from .texte import geld
 
 KLASSEN = ["5", "6", "7", "8", "9", "10"]
 HERKUNFT = {"": "wie in uebung.toml", "eigen": "Selbst erstellt", "offen": "Freie Lizenz (OER)", "verlag": "Verlagsmaterial"}
@@ -180,7 +180,7 @@ class Oberflaeche:
         self.kosten.text = "Kosten werden berechnet …"
         self.anfrage.text = ""
         if self.zugang is None or self.zugang.anbieter != self.e.anbieter:
-            self.zugang = Zugang(self.e.anbieter)
+            self.zugang = dienst.zugang(self.e, mit_schluessel=False)
         try:
             v = await run.io_bound(erzeugen.plane, self.e, self.zugang, a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"],
                                    aufgaben=[i for i, b in self.vorlagen.items() if b.value], standards=[i for i, b in self.standards.items() if b.value])
@@ -198,14 +198,7 @@ class Oberflaeche:
         if self.vorhaben is None:
             return
         v, e = self.vorhaben, self.e
-
-        def arbeit() -> tuple[erzeugen.Ergebnis, Path]:
-            erg = erzeugen.erzeuge(v, Zugang(e.anbieter, ein.schluessel(e.anbieter)), e.limit)
-            ordner = erzeugen.lege_ab(erg.blatt, e.pfad)
-            satz.setze(erg.blatt, ordner, e.pfad, e.layout)
-            return erg, ordner
-
-        erg, ordner = await run.io_bound(arbeit)
+        erg, ordner = await run.io_bound(lambda: dienst.erstelle(e, v, dienst.zugang(e)))
         text = "Fertig, aus dem Speicher ohne neue Kosten." if erg.aus_speicher else f"Fertig. Kosten: {geld(erg.kosten)}."
         if erg.fehlend:
             text += f" {erg.fehlend} Aufgaben waren unvollständig und fehlen."
@@ -278,15 +271,9 @@ class Oberflaeche:
                 ui.image("data:image/png;base64," + base64.b64encode(s).decode()).classes("w-full shadow-2").props('alt="Vorschau"')
 
     async def _speichere(self, neu: Blatt) -> bool:
-        ordner, e = self.ordner, self.e
-
-        def arbeit() -> None:
-            # Erst setzen, dann speichern: Bei einem Fehler bleibt der alte Stand vollständig erhalten.
-            satz.setze(neu, ordner, e.pfad, e.layout)
-            ein.schreibe_json(ordner / "blatt.json", neu.model_dump())
-
+        ordner = self.ordner
         try:
-            await run.io_bound(arbeit)
+            await run.io_bound(dienst.aendere, self.e, ordner, neu)
         except (Fehler, OSError) as x:
             melde_fehler(str(x))
             return False
@@ -442,14 +429,13 @@ class Oberflaeche:
         self.verbrauch.text = f"Diesen Monat verbraucht: {geld(summe)} in {anfragen} Anfragen"
 
     async def _hole_faecher(self) -> None:
-        liste = await run.io_bound(lambda: bildungsplan.lies_faecher(netz()(bildungsplan.LISTE)))
+        liste = await run.io_bound(dienst.faecher)
         self.eintraege = {f.id: f for f in liste if f.lesbar}
         self.planwahl.set_options({i: f"{f.fach} ({f.version})" for i, f in self.eintraege.items()})
         self.planbericht.text = f"{len(self.eintraege)} Fachpläne verfügbar."
 
     async def _lade_plan(self) -> None:
-        p = await run.io_bound(lambda: bildungsplan.importiere(self.eintraege[self.planwahl.value], netz()))
-        bildungsplan.speichere(p, self.e.pfad)
+        p = await run.io_bound(dienst.lade_plan, self.e, self.eintraege[self.planwahl.value])
         self._zeige_faecher()
         self.planbericht.text = "\n".join([f"{p.fach} ({p.version}): {sum(len(b.standards) for b in p.bereiche)} Standards geladen.", *(f"{m.ort}: {m.text}" for m in p.meldungen)])
 
