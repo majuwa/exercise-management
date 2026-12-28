@@ -24,20 +24,19 @@ See `proposal.md` for the motivation. The repository has no application code. Th
 
 ## Decisions
 
-### Desktop app with the browser engine built into macOS
+### Electron app in TypeScript
 
-The app is a `.app` bundle with its own window. The interface is a German single page in plain HTML, CSS and JavaScript, shown by pywebview in the WebKit engine that macOS already provides. A Python 3.12 server built with FastAPI runs inside the app and serves that page. PyInstaller builds the bundle on a macOS runner, for Apple silicon first.
+The app is written entirely in TypeScript. Electron provides the window, React the German interface, and electron-builder the Mac bundle, for Apple silicon first. The code avoids macOS-only functions so that a Windows build can follow.
+
+An earlier version of this plan used Python with the browser engine built into macOS, because a Python converter for curriculum PDFs already existed. The ministry's website turned out to be the better source, which removed that reason. Electron was then preferred because it looks and behaves the same on every system.
 
 | Option | Why not |
 |--------|---------|
-| Electron, as in VS Code and Joplin | Ships a complete Chromium, and the Python parts for curriculum import and PDF would have to be bundled as well or rewritten |
-| Tauri | Uses the system engine too, but adds Rust and still needs Python bundled |
-| SwiftUI | Most native, but needs a rewrite and only ever runs on Apple devices |
-| Page in the normal browser | Least work, but needs a start script and feels less like an app |
+| Python with the system's browser engine | Smaller download, but the interface can differ between systems |
+| Tauri | Smaller too, but adds Rust and has the same differences |
+| SwiftUI | Most native, but only ever runs on Apple devices |
 
-Keeping the interface as a web page means it can be tested in a normal browser and moved to Electron or Tauri later without being rewritten.
-
-The internal server listens on `127.0.0.1` with a random port. It checks the `Host` and `Origin` headers and requires a token created at start, so that websites open in the teacher's browser cannot trigger paid requests.
+The main process holds everything sensitive: files, keys, network access and the rule that publisher text is never sent. The interface runs sandboxed without Node access and can only call a fixed list of typed functions. It cannot navigate away or load remote content. No local server is needed, so no port is open.
 
 ### Selection by the teacher instead of RAG
 
@@ -45,19 +44,17 @@ Curricula and exercises are not embedded or retrieved automatically. The teacher
 
 ### Files instead of a database
 
-Data lives in `~/Unterricht`, using the folders `bildungsplan/`, `vorlagen/` and `material/` that the teacher's existing planning workflow uses. Worksheets are JSON files next to their PDFs. The monthly cost log is a local file. One teacher's library is small enough to load into memory. SQLite was considered and would only make the files harder to inspect and back up.
+Teaching data lives in `~/Unterricht`, using the folders `bildungsplan/`, `vorlagen/` and `material/` that the teacher's existing planning workflow uses. Worksheets are JSON files next to their PDFs. Settings, the encrypted key, the monthly cost log and the request cache live in the app's own data folder. One teacher's library is small enough to load into memory. SQLite was considered and would only make the files harder to inspect and back up.
 
-### Curriculum import from the website, PDF as fallback
+### Curriculum import from the website
 
-The importer reads the public pages of bildungsplaene-bw.de. A check on 28 December 2026 found that they are a better source than the PDFs:
+The importer reads the public pages of bildungsplaene-bw.de. A check on 28 December 2026 showed three cases:
 
-- Mathematics (V2) and Protestant religious education (V1) use one page per competence area. Each table cell carries an identifier with subject, class band, standard number and level.
-- Formulas in mathematics are present as LaTeX.
-- Biology (V3.0) uses a different structure on a single page, again with number and level in every cell.
+- V1 and V2 plans, such as mathematics, German and Protestant religious education, use one page per competence area. Each table cell carries an identifier with subject, class band, standard number and level.
+- V3.0 plans, such as biology, use a different structure on a single page, again with number and level in every cell.
+- English and French V2 are published only as PDF. The app lists them as not importable. Reading them is a separate change.
 
-The app therefore needs two HTML readers, one for V1 and V2 and one for V3.0. Imports run only when the teacher asks, one page at a time with a pause, and the result is stored.
-
-The PDF fallback builds on the teacher's existing converter. That converter was tested on Protestant religious education and stopped with an error on the mathematics PDF, so it needs work before it can serve other subjects. Entries that cannot be read reliably are marked as unconfirmed.
+The app therefore has two HTML readers. Formulas are present as LaTeX and are kept. Imports run only when the teacher asks, one page at a time with a pause, and the result is stored. After reading, the app checks the numbering and looks for empty cells, and marks incomplete standards as unconfirmed.
 
 ### One compact request
 
@@ -85,17 +82,17 @@ Prompt caching by the provider is not relied on, because requests this short may
 
 ### One client, two presets
 
-Both providers are reached through one HTTP client with a preset for each: base URL, model list, price source and extra options. The default is Eden AI at `https://api.eu.edenai.run/v3`. OpenRouter requests set `provider.data_collection` to `deny` and `require_parameters` to `true`. Eden AI's documentation does not state that the response contains the cost, so it is calculated from token counts and marked as an estimate unless the response reports it.
+Both providers are reached through one HTTP client with a preset for each: base URL, model list, price source and extra options. The default is Eden AI at `https://api.eu.edenai.run/v3`. According to [its documentation](https://www.edenai.co/docs/v3/data-governance/eu-endpoint.md), this host lists only models available in the EU and answers with HTTP 451 instead of falling back. OpenRouter requests set `provider.data_collection` to `deny` and `require_parameters` to `true`. Eden AI's documentation does not state that the response contains the cost, so it is calculated from token counts and marked as an estimate unless the response reports it.
 
-The default model is chosen by the comparison in task group 5, from the inexpensive models offered in the EU. The setting accepts any model that supports JSON output.
+The starting default is `mistral-5-flash`, which Eden AI lists for the EU at about $0.08 in and $0.24 out per million tokens. The comparison in task group 5 confirms or replaces it. The setting accepts any model that supports JSON output.
 
 Results are validated locally even with a schema, because both providers document that strict compliance varies.
 
-### PDF with Typst
+### PDF with the built-in Chromium
 
-The Typst Python package creates the PDF from the worksheet JSON and one template. In a trial, a six-page sample with formulas took about 0.1 seconds. LaTeX needs a multi-gigabyte installation, and HTML-to-PDF needs a browser engine and has weaker formula support.
+The app builds an HTML page from the worksheet and prints it to PDF in a hidden window. KaTeX typesets the formulas. This needs no extra typesetting program. A trial with Typst also worked, but would add a second native component.
 
-The trial also showed that generated text must not be evaluated as Typst markup: a solution consisting of "=" disappeared because it was read as a heading. Text is therefore passed as strings. Only segments between dollar signs are evaluated, in math mode, after a check against a list of allowed symbols and functions. Anything that fails the check is printed literally.
+Generated text is always escaped. Only segments between dollar signs go to KaTeX, with its trust option off. If KaTeX cannot read a formula, the text is printed literally. The hidden window has JavaScript turned off and cannot load anything from the network.
 
 ### Checking solutions
 
@@ -103,10 +100,8 @@ Models make arithmetic mistakes. Simple calculations with one numeric answer are
 
 ## Risks / Trade-offs
 
-- [The website changes its structure] → Stored curricula stay usable, tests run against saved pages, and the PDF import remains.
-- [A PDF layout breaks the fallback] → Self-checks, visible unconfirmed entries, and manual correction.
+- [The website changes its structure] → Stored curricula stay usable, the import reports what it could not read, and tests run against saved excerpts.
 - [Cheap models write weak German or wrong solutions] → Compare models on fixed sample requests before setting a default, recompute simple results, and require confirmation.
 - [Teachers mark publisher material as their own] → The safe mark is the default and the import explains the rule. The app cannot verify the claim.
 - [macOS blocks the unsigned app at first start] → The installation guide shows how to allow it once. Avoiding the warning needs a paid Apple developer account.
-- [WebKit behaves differently from the Chromium used in browser tests] → The browser tests also run in WebKit.
 - [Mac-only parts cannot be tested in a Linux environment] → CI runs the test suite and starts the packaged app on a macOS runner.

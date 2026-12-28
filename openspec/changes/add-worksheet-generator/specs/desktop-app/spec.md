@@ -35,8 +35,8 @@ The system SHALL let the teacher open an exported PDF, or show it in the Finder,
 - **THEN** it opens in the Mac's default PDF program
 
 ### Requirement: Stay closed to other programs
-The system SHALL refuse requests to its internal interface that do not come from its own window.
+The system SHALL NOT open a network port or accept requests from websites or other programs.
 
 #### Scenario: Website tries to use the app
-- **WHEN** a website open in the teacher's browser sends a request to the app
-- **THEN** the request is refused and no model call is made
+- **WHEN** a website is open in the teacher's browser while the app is running
+- **THEN** it has no way to reach the app or to trigger a model call

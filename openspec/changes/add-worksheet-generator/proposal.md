@@ -7,7 +7,7 @@ Teachers at Gemeinschaftsschulen in Baden-Württemberg spend a lot of time turni
 ## What Changes
 
 - A desktop app for the MacBook with its own window, a German interface, and nothing else to install.
-- The teacher picks a subject and the app loads its Bildungsplan once from the ministry's website. A PDF import covers cases where the website cannot be used. The app reads the standards locally, word for word, for each level.
+- The teacher picks a subject and the app loads its Bildungsplan once from the ministry's website. The app reads the standards locally, word for word, for each level.
 - The teacher keeps their own exercises (PDF, Word, text) in a local library.
 - To create a worksheet, the teacher selects standards and exercises, describes what should change and how, and checks the estimated cost before sending.
 - The result is an editable set of tasks with solutions. Single tasks can be regenerated without paying for the whole sheet again.
@@ -15,7 +15,7 @@ Teachers at Gemeinschaftsschulen in Baden-Württemberg spend a lot of time turni
 - Model access runs through Eden AI or OpenRouter, switchable in the settings.
 - Material marked as publisher content is never sent to a model.
 
-Out of scope for this change: scanned exercises without a text layer, generated images and diagrams, pupil accounts, grading, several teachers sharing one library, automatic updates, and an Apple-signed release.
+Out of scope for this change: importing curricula from PDF, scanned exercises without a text layer, generated images and diagrams, pupil accounts, grading, several teachers sharing one library, automatic updates, an Apple-signed release, and Windows or Linux releases.
 
 ## Capabilities
 
@@ -35,6 +35,6 @@ None.
 ## Impact
 
 - The repository holds no application code yet, so this adds the first application, its tests and its CI.
-- New dependencies: Python 3.12 managed by uv, a small internal web server, a native window for macOS, a packaging tool, an HTML parser, a PDF text reader, and the Typst typesetter.
+- New dependencies: Electron, TypeScript, React, an HTML parser, readers for PDF and Word files, and KaTeX for formulas.
 - External services: bildungsplaene-bw.de for importing curricula, and Eden AI or OpenRouter, using the teacher's own key and credit.
 - The data folder follows the layout of the existing `Unterricht` folder, so curricula already converted to Markdown can be reused.

@@ -23,14 +23,11 @@ The system SHALL load the content standards of a chosen Sekundarstufe I subject 
 
 #### Scenario: Website not reachable
 - **WHEN** the website cannot be reached or its structure is not recognised
-- **THEN** curricula that are already imported stay usable and the system offers the PDF import
+- **THEN** curricula that are already imported stay usable and the system says what went wrong
 
-### Requirement: Import a curriculum PDF
-The system SHALL import a Bildungsplan PDF supplied by the teacher when the website cannot be used, without sending it to a model.
-
-#### Scenario: PDF supplied by the teacher
-- **WHEN** the teacher selects a downloaded Bildungsplan PDF
-- **THEN** its standards are listed in the same way as after a website import
+#### Scenario: Subject published only as PDF
+- **WHEN** the ministry publishes a subject version only as a PDF
+- **THEN** the system marks it as not importable and links to the official page
 
 ### Requirement: Never guess the wording
 The system SHALL check each import for consistency and SHALL show every standard it could not read reliably as unconfirmed.

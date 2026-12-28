@@ -14,11 +14,15 @@ The system SHALL support Eden AI and OpenRouter and let the teacher switch provi
 - **THEN** the next request goes to OpenRouter and saved worksheets are unchanged
 
 ### Requirement: Store keys securely
-The system SHALL store provider keys in the macOS keychain and SHALL NOT write them to files, logs or the browser.
+The system SHALL store provider keys only encrypted, protected by the operating system's keychain, and SHALL NOT write them in plain text to files, logs or the interface.
 
 #### Scenario: Saved key
 - **WHEN** the teacher reopens the settings after saving a key
 - **THEN** the page shows that a key exists but not the key itself
+
+#### Scenario: No keychain
+- **WHEN** the operating system offers no secure storage
+- **THEN** the key is kept only until the app is closed
 
 ### Requirement: Process data in the EU by default
 The system SHALL use the EU endpoint of Eden AI by default and SHALL show when a chosen setup does not guarantee processing in the EU.
