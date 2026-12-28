@@ -1,5 +1,7 @@
 # Handbuch
 
+**Deutsch** · [English](user-guide.md)
+
 Mit „Übungsblatt“ erstellst du neue Arbeitsblätter aus deinen vorhandenen Arbeitsblättern und dem Bildungsplan Baden-Württemberg. Du beschreibst, was entstehen soll, und bekommst je ein PDF für die Niveaus G, M und E und ein PDF mit allen Lösungen.
 
 **Inhalt:** [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)

@@ -2,7 +2,7 @@
 
 Erstellt für Lehrkräfte an Gemeinschaftsschulen in Baden-Württemberg neue Arbeitsblätter aus vorhandenen Arbeitsblättern und dem Bildungsplan, als PDF für die Niveaus G, M und E mit getrennten Lösungen.
 
-- **[Handbuch](docs/handbuch.md)** für Lehrkräfte: installieren, einrichten, Arbeitsblätter erstellen, mit Bildern
+- **[Handbuch](docs/handbuch.md)** für Lehrkräfte: installieren, einrichten, Arbeitsblätter erstellen, mit Bildern ([English version](docs/user-guide.md))
 - **[Developer guide](docs/developer-guide.md)** (Englisch): Aufbau, Ideen, Tests
 
 ![Vorschau eines Arbeitsblatts](docs/bilder/6-vorschau.png)

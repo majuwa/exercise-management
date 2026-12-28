@@ -1,6 +1,6 @@
 # Developer guide
 
-How the Python version in `backend/` is built and why. For using the app, see the [Handbuch](handbuch.md) (German).
+How the Python version in `backend/` is built and why. For using the app, see the [user guide](user-guide.md) ([German](handbuch.md)). Keep both languages in step when you change one.
 
 Code, comments and user messages are in German, because the users and the curriculum are. The [glossary](#glossary) translates the names you meet most. The Electron app in `src/` is paused and not covered here.
 
