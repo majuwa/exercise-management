@@ -1,0 +1,135 @@
+:root {
+  --tafel: #1d4a3a; --tafel-hell: #2d6a54; --tafel-blass: #e3eee9; --grund: #f3f6f5; --flaeche: #fff; --text: #17211d; --grau: #5a6963; --linie: #d5dedA;
+  --rot: #a3271f; --rot-blass: #fbeceb; --ocker: #7a5200; --ocker-blass: #fdf3dc; --g: #22689c; --m: #7a4a9e; --e: #a8480f;
+  color-scheme: light; font: 15px/1.5 -apple-system, "Helvetica Neue", "Segoe UI", "Liberation Sans", sans-serif; color: var(--text); background: var(--grund)
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+h1, h2, h3, h4, p { margin: 0 }
+h1 { font-size: 26px; letter-spacing: -.01em }
+h2 { font-size: 17px; line-height: 1.35 }
+h3 { font-size: 15px }
+h4 { font-size: 13px; color: var(--grau); margin: 12px 0 2px }
+.app { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 100vh }
+nav { background: var(--tafel); color: #fff; padding: 22px 12px 16px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh }
+.logo { font-weight: 700; font-size: 18px; padding: 0 12px 18px }
+nav button { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 12px; border-radius: 6px; color: #dcebe4 }
+nav button:hover { background: #ffffff1a }
+nav button[aria-current] { background: #fff; color: var(--tafel); font-weight: 600 }
+.monat { margin-top: auto; padding: 0 12px; font-size: 13px; display: flex; flex-direction: column; color: #dcebe4 }
+.monat b { color: #fff; font-size: 16px }
+main { padding: 26px 32px 60px; max-width: 1240px; width: 100% }
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; min-height: 38px }
+
+button, select, input, textarea { font: inherit; color: inherit }
+button { background: var(--flaeche); border: 1px solid #b4c3bc; border-radius: 6px; padding: 6px 13px; cursor: pointer }
+button:hover:not(:disabled) { border-color: var(--tafel-hell); background: var(--tafel-blass) }
+button:disabled { opacity: .5; cursor: default }
+button.haupt { background: var(--tafel); border-color: var(--tafel); color: #fff; font-weight: 600 }
+button.haupt:hover:not(:disabled) { background: var(--tafel-hell) }
+button.gefahr { background: var(--rot); border-color: var(--rot); color: #fff }
+button.gefahr:hover:not(:disabled) { background: #82201a }
+button.breit { width: 100%; padding: 10px }
+button.link, button.still { all: unset; cursor: pointer; color: var(--tafel-hell); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere }
+button.still { text-decoration: none; font-size: 20px; line-height: 1; padding: 0 4px; color: inherit }
+:focus-visible, button.link:focus-visible, button.still:focus-visible, nav button:focus-visible { outline: 2px solid #d9930d; outline-offset: 2px }
+input:not([type=checkbox], [type=radio]), select, textarea { width: 100%; background: #fff; border: 1px solid #b4c3bc; border-radius: 6px; padding: 7px 9px; min-width: 0 }
+textarea { resize: vertical }
+input[type=checkbox], input[type=radio] { accent-color: var(--tafel); width: 16px; height: 16px; flex: none; margin: 3px 0 0 }
+
+.karte { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 18px 20px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px; align-items: stretch }
+.karte > button:not(.breit, .bereichskopf), .karte > form > button { align-self: flex-start }
+form { display: flex; flex-direction: column; gap: 12px }
+.zweispaltig { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start }
+@media (max-width: 1060px) { .zweispaltig { grid-template-columns: minmax(0, 1fr) 290px } main { padding: 22px 20px 50px } }
+aside { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto }
+.feld { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; flex: 1; min-width: 110px }
+.feld > * { font-size: 15px; font-weight: 400 }
+.feld.schmal { max-width: 220px }
+.feldreihe { display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px; align-items: flex-end }
+.feldreihe > p { padding-bottom: 7px }
+.filter { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; margin-bottom: 4px }
+.uebungskarte + .uebungskarte { margin-top: 0 }
+main > .filter { margin-bottom: 16px }
+.klein, small { font-size: 13px; color: var(--grau) }
+.grau { color: var(--grau) }
+.klein b { color: var(--text) }
+hr { border: 0; border-top: 1px solid var(--linie); width: 100%; margin: 2px 0 }
+code { background: var(--tafel-blass); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere }
+pre, .vortext { white-space: pre-wrap; overflow-wrap: anywhere }
+pre { font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--grund); border-radius: 6px; padding: 10px; margin: 6px 0; max-height: 300px; overflow: auto }
+details > summary { cursor: pointer }
+details .vortext { border-left: 3px solid var(--linie); padding-left: 10px; margin: 10px 0 }
+
+.meldung { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; background: var(--rot-blass); color: var(--rot) }
+.karte .meldung { margin: 0 }
+.meldung.hinweis { background: var(--ocker-blass); color: var(--ocker) }
+.meldung.gut { background: var(--tafel-blass); color: var(--tafel) }
+.meldung ul { margin: 6px 0 0; padding-left: 18px; max-height: 220px; overflow: auto }
+.meldung button.link { color: inherit }
+.leer { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 40px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start }
+
+.marke { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; color: #fff; font-size: 12px; font-weight: 700; flex: none }
+.nG { background: var(--g) } .nM { background: var(--m) } .nE { background: var(--e) }
+.marken { display: inline-flex; gap: 3px; flex: none }
+.niveaus { display: flex; flex-direction: column; gap: 6px }
+.niveaus label, .haken { display: flex; gap: 8px; align-items: center; cursor: pointer }
+.niveaus input, .haken input { margin: 0 }
+
+.start { list-style: none; counter-reset: s; padding: 0; margin: 0; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px }
+.start li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr auto; gap: 14px; align-items: center; padding: 18px 20px }
+.start li + li { border-top: 1px solid var(--linie) }
+.start li::before { content: counter(s); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--tafel); color: var(--tafel); font-weight: 700 }
+.start li.fertig::before { content: "✓"; background: var(--tafel); color: #fff }
+.start p { color: var(--grau) }
+
+.liste { list-style: none; padding: 0; margin: 0; background: var(--flaeche); border-radius: 8px }
+.liste:not(:empty) { border: 1px solid var(--linie) }
+.liste li + li { border-top: 1px solid var(--linie) }
+.liste button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; padding: 13px 18px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 70px 100px 84px; gap: 14px; align-items: center }
+.liste button:hover { background: var(--tafel-blass) }
+.liste time { color: var(--grau); text-align: right }
+.liste span { color: var(--grau) } .liste b span { color: inherit } .liste .marke { color: #fff } .liste .offen { color: var(--ocker) }
+
+.bereich { border-top: 1px solid var(--linie) }
+.bereichskopf { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; padding: 10px 4px; font-weight: 600 }
+.bereichskopf:hover { background: var(--tafel-blass) }
+.bereichskopf small { font-weight: 400 }
+.nr { color: var(--grau); font-variant-numeric: tabular-nums; flex: none }
+.standard { padding: 8px; border-radius: 6px; display: flex; gap: 10px }
+.standard.an { background: var(--tafel-blass) }
+.standard label { display: flex; gap: 10px; cursor: pointer; width: 100% }
+.standard .nr { min-width: 32px }
+.wortlaut { display: flex; flex-direction: column; gap: 5px; min-width: 0 }
+.wortlaut > div { display: flex; gap: 8px }
+.wortlaut .marken { width: 66px; padding-top: 1px }
+
+.uebung, .gesperrt { border-top: 1px solid var(--linie); padding: 10px 4px 4px }
+.gesperrt p { color: var(--grau); font-size: 13px }
+.teil { display: flex; gap: 10px; padding: 8px; cursor: pointer }
+details .teil .vortext { margin: 0 }
+.kosten { display: flex; flex-direction: column; gap: 8px }
+.anfrage { display: flex; flex-direction: column; gap: 6px }
+
+.titel { font-size: 26px !important; font-weight: 700; border-color: transparent !important; background: transparent !important; padding: 2px 8px !important; margin-left: -9px; max-width: 760px }
+.titel:hover, .titel:focus { border-color: #b4c3bc !important; background: #fff !important }
+.reiter { display: flex; gap: 6px; margin-bottom: 12px }
+.reiter button { display: flex; gap: 8px; align-items: center }
+.reiter button[aria-selected=true] { border-color: var(--tafel); box-shadow: inset 0 0 0 1px var(--tafel); font-weight: 600 }
+.aufgabe .items { list-style: lower-alpha; margin: 0; padding-left: 22px; display: grid; gap: 18px }
+.loesung { color: var(--tafel-hell); margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center }
+.rechnung { font-size: 12px; border-radius: 4px; padding: 1px 6px; background: var(--tafel-blass) }
+.rechnung.falsch { background: var(--rot); color: #fff }
+.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.aufgabe .knoepfe { border-top: 1px solid var(--linie); padding-top: 12px }
+.aufgabe .haken { flex-basis: 100% }
+.neuerzeugen { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--linie); padding-top: 12px }
+.neuerzeugen .knoepfe { border: 0; padding: 0 }
+.itemfeld { display: grid; grid-template-columns: 22px 1fr 1fr auto; gap: 10px; align-items: end }
+.itemfeld > b { align-self: center }
+.dateien { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px }
+.anbieter { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.anbieter label { display: flex; gap: 10px; border: 1px solid #b4c3bc; border-radius: 6px; padding: 11px 14px; cursor: pointer }
+.anbieter label.an { border-color: var(--tafel); box-shadow: inset 0 0 0 1px var(--tafel) }
+.anbieter span { display: flex; flex-direction: column }
+.luecke { display: inline-block; width: 2.6em; height: 1.35em; border: 1px solid currentColor; border-radius: 2px; vertical-align: -.3em; margin: 0 .25em }
