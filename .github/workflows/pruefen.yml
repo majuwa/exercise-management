@@ -33,7 +33,12 @@ jobs:
       - run: uv run pytest
       - name: Echtes Fenster öffnen
         if: runner.os == 'macOS'
-        run: uv run python tests/fenster.py
+        run: uv run python tests/fenster.py "$RUNNER_TEMP/fenster.png"
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'macOS'
+        with:
+          name: Fenster-Mac
+          path: ${{ runner.temp }}/fenster.png
 
   linux:
     runs-on: ubuntu-latest
