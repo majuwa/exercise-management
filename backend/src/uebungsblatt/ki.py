@@ -122,8 +122,14 @@ class Zugang:
         self._basis = basis or standard
         self._http = httpx.Client(timeout=180, transport=transport)
         self._schluessel = schluessel
+        self._modelle: list[Modell] | None = None
 
     def modelle(self) -> list[Modell]:
+        if self._modelle is None:
+            self._modelle = self._lade_modelle()
+        return self._modelle
+
+    def _lade_modelle(self) -> list[Modell]:
         try:
             r = self._http.get(f"{self._basis}/models", timeout=30)
         except httpx.HTTPError as e:

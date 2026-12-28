@@ -2,7 +2,7 @@
 
 ## Why
 
-The Electron app asks the teacher to pick every standard and every template task by hand. The teacher wants new worksheets to come out of the existing collection automatically, and wants a Python backend with a command line first. A user interface and bundling follow later.
+The Electron app asks the teacher to pick every standard and every template task by hand. The teacher wants new worksheets to come out of the existing collection automatically, and wants a Python backend with a command line first. The interface follows on top of the same backend, bundling later.
 
 ## What Changes
 
@@ -12,7 +12,9 @@ The Electron app asks the teacher to pick every standard and every template task
 - PDFs are typeset from layout templates that the teacher can copy and change.
 - The Electron app stays in the repository, unchanged and paused. This change replaces `add-worksheet-generator` as the active direction.
 
-Out of scope: a user interface, bundling as a Mac app, Canva import, scans, generated pictures, and search with embeddings.
+- A graphical interface in its own window, started with `uebung start`.
+
+Out of scope: bundling as a Mac app, Canva import, scans, generated pictures, and search with embeddings.
 
 ## Capabilities
 
@@ -21,6 +23,7 @@ Out of scope: a user interface, bundling as a Mac app, Canva import, scans, gene
 - `worksheet-collection`: reading folders of existing worksheets and searching their tasks.
 - `automatic-worksheets`: turning one request into a finished worksheet.
 - `layout-templates`: custom layouts for the PDFs.
+- `graphical-interface`: using the backend without the command line.
 
 ### Modified Capabilities
 

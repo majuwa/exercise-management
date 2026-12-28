@@ -8,9 +8,11 @@ dependencies = [
   "httpx>=0.27",
   "keyring>=25",
   "lxml>=5",
+  "nicegui>=4.2,<5",
   "pdfplumber>=0.11",
   "pydantic>=2.8",
   "python-pptx>=1.0",
+  "pywebview>=6",
   "typer>=0.15",
   "typst>=0.13",
 ]
@@ -19,7 +21,11 @@ dependencies = [
 uebung = "uebungsblatt.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -27,6 +33,10 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+main_file = ""
+addopts = "-p nicegui.testing.user_plugin"
 
 [tool.ruff]
 line-length = 140

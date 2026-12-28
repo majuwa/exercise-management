@@ -31,6 +31,9 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run pytest
+      - name: Echtes Fenster öffnen
+        if: runner.os == 'macOS'
+        run: uv run python tests/fenster.py
 
   linux:
     runs-on: ubuntu-latest

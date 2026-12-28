@@ -50,6 +50,11 @@ def daten(b: Blatt, niveaus: list[Niveau], loesungen: bool) -> dict:
     }
 
 
+def falsche_ergebnisse(b: Blatt) -> list[str]:
+    return [f"Aufgabe {i}, Niveau {n}, {chr(96 + k)})" for i, a in enumerate(b.aufgaben, 1) for n, t in a.niveaus.items()
+            for k, item in enumerate(t.items, 1) if nachrechnen(item.f, item.l) is False]
+
+
 def layoutordner(unterricht: Path) -> Path:
     return unterricht / "layouts"
 
@@ -74,25 +79,35 @@ def neues_layout(unterricht: Path, name: str) -> Path:
     return ziel
 
 
-def setze(b: Blatt, ziel: Path, unterricht: Path, layout: str = EINGEBAUT) -> list[Path]:
-    """Ein PDF je Niveau und eines mit allen Lösungen."""
+def _uebersetze(b: Blatt, unterricht: Path, layout: str, auftraege: list[tuple[list[Niveau], bool]], **optionen) -> list:
     _pruefe_name(layout)
     if layout not in layouts(unterricht):
         raise Fehler(f"Das Layout „{layout}“ gibt es nicht. Vorhanden: {', '.join(layouts(unterricht))}")
     quelle = files("uebungsblatt") / "layouts" / EINGEBAUT if layout == EINGEBAUT else layoutordner(unterricht) / layout
-    auftraege = [(f"{n}.pdf", [n], False) for n in b.niveaus] + [("Lösungen.pdf", b.niveaus, True)]
     aus = []
     with as_file(quelle) as q, tempfile.TemporaryDirectory(prefix="uebungsblatt-") as tmp:
         wurzel = Path(tmp) / "satz"
         shutil.copytree(q, wurzel)
-        for name, niveaus, loesungen in auftraege:
+        for niveaus, loesungen in auftraege:
             (wurzel / "daten.json").write_text(json.dumps(daten(b, niveaus, loesungen), ensure_ascii=False), "utf-8")
             try:
-                pdf = typst.compile(wurzel / HAUPTDATEI, root=wurzel)
+                aus.append(typst.compile(wurzel / HAUPTDATEI, root=wurzel, **optionen))
             except typst.TypstError as e:
                 raise Fehler(f"Das Layout „{layout}“ enthält einen Fehler: {e}") from e
-            aus.append((ziel / name, pdf))
+    return aus
+
+
+def seitenbilder(b: Blatt, unterricht: Path, layout: str, niveau: Niveau, loesungen: bool) -> list[bytes]:
+    """Die Seiten eines Blatts als PNG, für die Vorschau."""
+    bilder = _uebersetze(b, unterricht, layout, [([niveau], loesungen)], format="png", ppi=110)[0]
+    return bilder if isinstance(bilder, list) else [bilder]
+
+
+def setze(b: Blatt, ziel: Path, unterricht: Path, layout: str = EINGEBAUT) -> list[Path]:
+    """Ein PDF je Niveau und eines mit allen Lösungen."""
+    namen = [f"{n}.pdf" for n in b.niveaus] + ["Lösungen.pdf"]
+    pdfs = _uebersetze(b, unterricht, layout, [([n], False) for n in b.niveaus] + [(b.niveaus, True)])
     ziel.mkdir(parents=True, exist_ok=True)
-    for pfad, pdf in aus:
-        pfad.write_bytes(pdf)
-    return [p for p, _ in aus]
+    for name, pdf in zip(namen, pdfs, strict=True):
+        (ziel / name).write_bytes(pdf)
+    return [ziel / n for n in namen]

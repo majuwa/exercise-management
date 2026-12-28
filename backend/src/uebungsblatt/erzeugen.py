@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from . import einstellungen as ein
 from .bildungsplan import finde_standards, lade, nenne_standards, waehle_plan
 from .ki import Inhalt, Modell, Zugang, lies_antwort, schaetze, schema, schreibe_anfrage
@@ -60,6 +62,19 @@ def waehle_vorlagen(treffer: list[Treffer], hoechstens: int) -> tuple[list[Treff
     return frei, sum(t.herkunft == "verlag" for t in gut)
 
 
+def _passende(s: Sammlung, wunsch: str, klasse: str, fach: str, fachname: str) -> list[Treffer]:
+    # Dateien können mit dem Kürzel oder dem Namen des Fachs eingelesen worden sein.
+    namen = {fach.lower(), fachname.lower(), ""}
+    return [t for t in s.suche(wunsch, klasse=klasse) if t.fach.lower() in namen]
+
+
+def vorschlaege(e: ein.Einstellungen, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau]) -> tuple[list[Bezug], list[Treffer]]:
+    """Bis zu acht Standards und zwölf Aufgaben zum Auswählen, beste zuerst. Verlagsmaterial ist dabei, darf aber nicht gesendet werden."""
+    plan = waehle_plan(lade(e.pfad), fach)
+    aufgaben = [t for t in _passende(sammlung(e), wunsch, klasse, fach, plan.fach) if t.titel != "Vorspann"]
+    return finde_standards(plan, wunsch, klasse, niveaus, 8), aufgaben[:12]
+
+
 def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau], anzahl: int,
           vorlagen: int = 3, aufgaben: list[int] | None = None, standards: list[str] | None = None) -> Vorhaben:
     plaene = lade(e.pfad)
@@ -68,10 +83,10 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
     if plaene or standards:
         plan = waehle_plan(plaene, fach)
         fachname = plan.fach
-        bezuege = nenne_standards(plan, standards, niveaus) if standards else finde_standards(plan, wunsch, klasse, niveaus)
+        bezuege = nenne_standards(plan, standards, niveaus) if standards is not None else finde_standards(plan, wunsch, klasse, niveaus)
 
     s = sammlung(e)
-    if aufgaben:
+    if aufgaben is not None:
         alle = {t.id: t for t in s.alle()}
         if fehlt := [i for i in aufgaben if i not in alle]:
             raise Fehler(f"Aufgabe {fehlt[0]} gibt es in der Sammlung nicht.")
@@ -79,9 +94,7 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
         if gesperrt := [t.id for t in gewaehlt if t.herkunft == "verlag"]:
             raise Fehler(f"Aufgabe {gesperrt[0]} ist Verlagsmaterial und wird nicht an die KI gesendet. Beschreibe die Art der Aufgabe stattdessen im Wunsch.")
     else:
-        # Dateien können mit dem Kürzel oder dem Namen des Fachs eingelesen worden sein.
-        namen = {fach.lower(), fachname.lower(), ""}
-        gewaehlt, verlag = waehle_vorlagen([t for t in s.suche(wunsch, klasse=klasse) if t.fach.lower() in namen], vorlagen)
+        gewaehlt, verlag = waehle_vorlagen(_passende(s, wunsch, klasse, fach, fachname), vorlagen)
 
     inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt])
     modell = next((m for m in zugang.modelle() if m.id == e.modell), None)
@@ -134,6 +147,24 @@ def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Erg
     if not fehlend:
         ein.schreibe_json(speicher, blatt.model_dump())
     return Ergebnis(blatt, kosten, geschaetzt, False, fehlend)
+
+
+def lies_blatt(datei: Path) -> Blatt:
+    try:
+        b = Blatt.model_validate_json(datei.read_text("utf-8"))
+    except OSError:
+        raise Fehler(f"{datei} gibt es nicht.") from None
+    except ValidationError as x:
+        f = x.errors()[0]
+        raise Fehler(f"{datei} ist fehlerhaft bei {' > '.join(map(str, f['loc'])) or 'JSON'}: {f['msg']}") from None
+    if any(n not in a.niveaus for a in b.aufgaben for n in b.niveaus):
+        raise Fehler(f"In {datei} fehlt bei einer Aufgabe ein Niveau.")
+    return b
+
+
+def fertige(unterricht: Path) -> list[Path]:
+    """Ordner aller Arbeitsblätter, neueste zuerst."""
+    return [p.parent for p in sorted((unterricht / "material").glob("*/blatt.json"), key=lambda p: p.stat().st_mtime, reverse=True)]
 
 
 def lege_ab(b: Blatt, unterricht: Path) -> Path:

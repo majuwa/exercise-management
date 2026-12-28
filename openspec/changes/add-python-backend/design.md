@@ -41,6 +41,20 @@ At most three tasks and three standards are sent, and at most 4,000 characters o
 - PPTX through python-pptx, in reading order from top to bottom.
 - DOC and PPT are converted by LibreOffice, or DOC by macOS `textutil`.
 
+### NiceGUI for the interface
+
+| Option | Assessment |
+|---|---|
+| **NiceGUI** | Python only, MIT, opens a native window through pywebview, about 85 MB with dependencies, includes a packaging tool for a Mac app |
+| PySide6 (Qt) | Most complete desktop toolkit, LGPL, 678 MB installed, more code for the same screens |
+| Flet | Python only, but brings its own Flutter runtime |
+| Streamlit | Made for dashboards, reruns the script on each click, no window of its own |
+| Reusing the Electron interface | Needs Node and Python side by side |
+
+NiceGUI serves the window from a local address. Only `127.0.0.1` is used, foreign host names are refused, and the page opens only with a random key that is created at each start.
+
+The interface sends exactly the request it shows. Every change to the choice clears the prepared request until it is calculated again.
+
 ### Publisher material
 
 New files count as publisher material until marked otherwise. Such tasks are never sent. The command says how many were left out.

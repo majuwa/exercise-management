@@ -24,7 +24,12 @@
 - [x] 4.1 Typeset pupil and solution PDFs with Typst; verify that pupil PDFs contain no solutions
 - [x] 4.2 Copy, edit and use custom layouts; verify with a changed layout
 
-## 5. Later
+## 5. Interface
 
-- [ ] 5.1 Decide on the user interface and bundling
-- [ ] 5.2 Look into importing from Canva
+- [x] 5.1 Build the window with all steps from folder to PDF; verify with simulated clicks
+- [ ] 5.2 Open the real window on a Mac; verify on the macOS runner
+
+## 6. Later
+
+- [ ] 6.1 Bundle the app for the Mac
+- [ ] 6.2 Look into importing from Canva

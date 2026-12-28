@@ -1,4 +1,4 @@
-# uebung: Arbeitsblätter auf der Kommandozeile
+# uebung: neue Arbeitsblätter aus vorhandenen
 
 Liest vorhandene Arbeitsblätter ein und erzeugt daraus neue, passend zum Bildungsplan, als PDF für die Niveaus G, M und E mit getrennten Lösungen.
 
@@ -13,7 +13,22 @@ uv tool install "git+https://github.com/majuwa/exercise-management#subdirectory=
 
 Für alte `.ppt`-Dateien braucht es außerdem [LibreOffice](https://www.libreoffice.org). Alte `.doc`-Dateien gehen auf dem Mac auch ohne.
 
-## Erste Schritte
+## Oberfläche
+
+```sh
+uebung start
+```
+
+Es öffnet sich ein eigenes Fenster (macOS mit Safari 17.2 oder neuer):
+
+1. **Einstellungen:** Bildungsplan laden und den API-Schlüssel eintragen.
+2. **Sammlung:** den Ordner mit deinen Arbeitsblättern wählen, Herkunft angeben und einlesen.
+3. **Neues Blatt:** Wunsch eingeben und auf „Passendes suchen“ klicken. Standards und Vorlagen lassen sich an- und abwählen, und die Kosten stehen daneben.
+4. **Arbeitsblätter:** Vorschau ansehen, Aufgaben bearbeiten oder löschen und die PDFs öffnen.
+
+Falls das Fenster nicht aufgeht, öffnet `uebung start --browser` dasselbe im Browser.
+
+## Kommandozeile
 
 ```sh
 uebung schluessel eden                      # API-Schlüssel eingeben, landet im Schlüsselbund

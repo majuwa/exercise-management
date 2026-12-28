@@ -2,7 +2,7 @@
 
 Erstellt für Lehrkräfte an Gemeinschaftsschulen in Baden-Württemberg neue Arbeitsblätter aus vorhandenen Arbeitsblättern und dem Bildungsplan, als PDF für die Niveaus G, M und E mit getrennten Lösungen.
 
-**Aktuell: [Python-Backend mit Kommandozeile](backend/README.md)** in `backend/`. Eine Oberfläche kommt später.
+**Aktuell: [Python-Version mit Oberfläche und Kommandozeile](backend/README.md)** in `backend/`.
 
 Die frühere Electron-App liegt noch in `src/`, wird aber gerade nicht weiterentwickelt. Ihre [Anleitung](docs/installation.md) gilt nur für sie.
 

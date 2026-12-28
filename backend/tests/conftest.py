@@ -1,10 +1,12 @@
 import json
+import shutil
 from pathlib import Path
 
 import httpx
 import pytest
 
-from uebungsblatt import cli, ki
+from uebungsblatt import bildungsplan as bp
+from uebungsblatt import cli, gui, ki
 
 FIXTURES = Path(__file__).parents[2] / "tests" / "fixtures"
 
@@ -41,7 +43,8 @@ class FalscherAnbieter:
 @pytest.fixture
 def anbieter(monkeypatch):
     f = FalscherAnbieter()
-    monkeypatch.setattr(cli, "Zugang", lambda a, s="": ki.Zugang(a, s, transport=httpx.MockTransport(f)))
+    for modul in (cli, gui):
+        monkeypatch.setattr(modul, "Zugang", lambda a, s="": ki.Zugang(a, s, transport=httpx.MockTransport(f)))
     return f
 
 
@@ -53,3 +56,15 @@ def umgebung(tmp_path, monkeypatch):
     unterricht = tmp_path / "Unterricht"
     cli.ein.speichere(cli.ein.Einstellungen(ordner=str(unterricht)))
     return unterricht
+
+
+@pytest.fixture
+def material(tmp_path, umgebung):
+    ordner = tmp_path / "Schule"
+    ordner.mkdir()
+    (ordner / "brueche.txt").write_text("Aufgabe 1\nAddiere die Brüche: 1/2 + 1/4\nAufgabe 2\nKürze die Brüche 4/8 und 6/9.\nAufgabe 3\nSchreibe die Vokabeln ab.")
+    (ordner / "~$brueche.docx").write_text("Sperrdatei")
+    shutil.copy(FIXTURES / "scan.pdf", ordner)
+    s = bp.lies_bereichsseite((FIXTURES / "m-v2-bereich.html").read_text("utf-8"))
+    bp.speichere(bp.Bildungsplan(id="SEK1-M-V2", code="M", fach="Mathematik", version="V2", quelle="", importiert="", bereiche=[bp.Bereich(nr="3.1.1", titel="Zahl", stufe="5-6", standards=s)]), umgebung)
+    return ordner

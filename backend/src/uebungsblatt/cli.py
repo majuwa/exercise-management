@@ -121,7 +121,7 @@ def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int]
         raise Fehler(f"Das Layout „{layout}“ gibt es nicht. Vorhanden: {', '.join(satz.layouts(e.pfad))}")
     zugang = Zugang(e.anbieter, "" if vorschau else ein.schluessel(e.anbieter))
     v = erzeugen.plane(e, zugang, a.wunsch, fach=a.fach or "", klasse=a.klasse or "", niveaus=auftrag.lies_niveaus(a.niveau), anzahl=a.anzahl,
-                      vorlagen=a.vorlagen, aufgaben=aufgabe, standards=a.standards)
+                      vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None)
 
     typer.secho("Standards", bold=True)
     for s in v.inhalt.standards:
@@ -203,9 +203,7 @@ def vorbereiten(ordner: Annotated[Path, typer.Argument()] = Path(".")):
 
 
 def _pruefhinweis(b: Blatt) -> None:
-    falsch = [f"Aufgabe {i}, Niveau {n}, {chr(96 + k)})" for i, a in enumerate(b.aufgaben, 1) for n, t in a.niveaus.items()
-              for k, item in enumerate(t.items, 1) if satz.nachrechnen(item.f, item.l) is False]
-    for f in falsch:
+    for f in satz.falsche_ergebnisse(b):
         typer.secho(f"Ergebnis stimmt nicht: {f}", fg="red")
     typer.echo("Bitte alle Aufgaben und Lösungen vor dem Einsatz prüfen. Ändern: blatt.json bearbeiten, dann „uebung pdf ORDNER“.")
 
@@ -216,15 +214,7 @@ def pdf(ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts"
     """PDFs neu setzen, zum Beispiel nach Änderungen oder mit einem anderen Layout. Kostet nichts."""
     e = ein.lade()
     datei = ordner / "blatt.json" if ordner.is_dir() else ordner
-    try:
-        b = Blatt.model_validate_json(datei.read_text("utf-8"))
-    except OSError:
-        raise Fehler(f"{datei} gibt es nicht.") from None
-    except ValidationError as x:
-        f = x.errors()[0]
-        raise Fehler(f"{datei} ist fehlerhaft bei {' > '.join(map(str, f['loc'])) or 'JSON'}: {f['msg']}") from None
-    if any(n not in a.niveaus for a in b.aufgaben for n in b.niveaus):
-        raise Fehler(f"In {datei} fehlt bei einer Aufgabe ein Niveau.")
+    b = erzeugen.lies_blatt(datei)
     for p in satz.setze(b, datei.parent, e.pfad, layout or e.layout):
         typer.echo(p)
     _pruefhinweis(b)
@@ -232,7 +222,7 @@ def pdf(ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts"
 
 # --- Bildungsplan ---
 
-def _laden():
+def netz():
     http = httpx.Client(timeout=30, follow_redirects=True)
 
     def laden(url: str) -> str:
@@ -246,11 +236,20 @@ def _laden():
     return laden
 
 
+@app.command()
+@meldet
+def start(browser: Annotated[bool, typer.Option("--browser", help="im Browser statt in einem eigenen Fenster")] = False):
+    """Die grafische Oberfläche öffnen."""
+    from .gui import starte
+
+    starte(fenster=not browser)
+
+
 @plan_app.command("faecher")
 @meldet
 def plan_faecher():
     """Alle Fächer der Sekundarstufe I mit Kürzel und Fassung."""
-    for f in bildungsplan.lies_faecher(_laden()(bildungsplan.LISTE)):
+    for f in bildungsplan.lies_faecher(netz()(bildungsplan.LISTE)):
         typer.echo(f"{f.code:<8} {f.version:<6} {f.fach}" + ("" if f.lesbar else "  (nur als PDF, nicht ladbar)"))
 
 
@@ -258,7 +257,7 @@ def plan_faecher():
 @meldet
 def plan_laden(kuerzel: str, fassung: Annotated[str | None, typer.Option(help="z. B. V2")] = None):
     """Einen Fachplan laden, z. B. „uebung plan laden M --fassung V2“."""
-    laden = _laden()
+    laden = netz()
     passend = [f for f in bildungsplan.lies_faecher(laden(bildungsplan.LISTE)) if f.code == kuerzel.upper() and fassung in (None, f.version)]
     if not passend:
         raise Fehler(f"„{kuerzel}“ wurde nicht gefunden. „uebung plan faecher“ zeigt alle Kürzel.")
