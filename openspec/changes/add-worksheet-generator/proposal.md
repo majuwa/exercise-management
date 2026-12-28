@@ -1,5 +1,7 @@
 # Proposal
 
+> Paused. The active direction is `add-python-backend`.
+
 ## Why
 
 Teachers at Gemeinschaftsschulen in Baden-Württemberg spend a lot of time turning existing exercises into new ones that match the Bildungsplan and the three levels G, M and E. General chat tools can help, but they need the curriculum pasted in every time, invent standards, produce text that still has to be laid out, and hide what each request costs.

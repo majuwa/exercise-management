@@ -1,0 +1,150 @@
+"""Vom Wunsch zum Arbeitsblatt: passende Vorlagen und Standards finden, einmal fragen, prüfen, ablegen."""
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from . import einstellungen as ein
+from .bildungsplan import finde_standards, lade, nenne_standards, waehle_plan
+from .ki import Inhalt, Modell, Zugang, lies_antwort, schaetze, schema, schreibe_anfrage
+from .modelle import Bezug, Blatt, Fehler, Niveau
+from .sammlung import Sammlung, Treffer
+
+MAX_ZEICHEN = 4000
+
+
+@dataclass
+class Vorhaben:
+    """Alles, was vor dem Senden feststeht und gezeigt werden kann."""
+
+    inhalt: Inhalt
+    vorlagen: list[Treffer]
+    verlag: int
+    anfrage: str
+    modell: Modell
+    tokens: int
+    grenze: int
+    kosten: float
+    kosten_max: float
+
+
+@dataclass
+class Ergebnis:
+    blatt: Blatt
+    kosten: float
+    geschaetzt: bool
+    aus_speicher: bool
+    fehlend: int
+
+
+def sammlung(e: ein.Einstellungen) -> Sammlung:
+    return Sammlung(ein.datenordner() / "sammlung.sqlite")
+
+
+def waehle_vorlagen(treffer: list[Treffer], hoechstens: int) -> tuple[list[Treffer], int]:
+    """Die besten eigenen oder freien Aufgaben. Verlagsmaterial wird nur gezählt, nie verwendet."""
+    if not treffer:
+        return [], 0
+    gut = [t for t in treffer if t.titel != "Vorspann" and t.wert >= treffer[0].wert * 0.3]
+    frei, texte, zeichen = [], set(), 0
+    for t in gut:
+        norm = re.sub(r"\W", "", t.text).lower()
+        if t.herkunft == "verlag" or norm in texte or len(frei) >= hoechstens or zeichen + len(t.text) > MAX_ZEICHEN:
+            continue
+        texte.add(norm)
+        zeichen += len(t.text)
+        frei.append(t)
+    return frei, sum(t.herkunft == "verlag" for t in gut)
+
+
+def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau], anzahl: int,
+          vorlagen: int = 3, aufgaben: list[int] | None = None, standards: list[str] | None = None) -> Vorhaben:
+    plaene = lade(e.pfad)
+    bezuege: list[Bezug] = []
+    fachname = fach
+    if plaene or standards:
+        plan = waehle_plan(plaene, fach)
+        fachname = plan.fach
+        bezuege = nenne_standards(plan, standards, niveaus) if standards else finde_standards(plan, wunsch, klasse, niveaus)
+
+    s = sammlung(e)
+    if aufgaben:
+        alle = {t.id: t for t in s.alle()}
+        if fehlt := [i for i in aufgaben if i not in alle]:
+            raise Fehler(f"Aufgabe {fehlt[0]} gibt es in der Sammlung nicht.")
+        gewaehlt, verlag = [alle[i] for i in aufgaben], 0
+        if gesperrt := [t.id for t in gewaehlt if t.herkunft == "verlag"]:
+            raise Fehler(f"Aufgabe {gesperrt[0]} ist Verlagsmaterial und wird nicht an die KI gesendet. Beschreibe die Art der Aufgabe stattdessen im Wunsch.")
+    else:
+        # Dateien können mit dem Kürzel oder dem Namen des Fachs eingelesen worden sein.
+        namen = {fach.lower(), fachname.lower(), ""}
+        gewaehlt, verlag = waehle_vorlagen([t for t in s.suche(wunsch, klasse=klasse) if t.fach.lower() in namen], vorlagen)
+
+    inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt])
+    modell = next((m for m in zugang.modelle() if m.id == e.modell), None)
+    if modell is None:
+        raise Fehler(f"Das Modell „{e.modell}“ ist bei {zugang.name} nicht verfügbar. Mit „uebung modelle“ siehst du die Auswahl.")
+    anfrage = schreibe_anfrage(inhalt)
+    return Vorhaben(inhalt, gewaehlt, verlag, anfrage, modell, *schaetze(anfrage, schema(niveaus), anzahl, len(niveaus), modell))
+
+
+def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Ergebnis:
+    i = v.inhalt
+    kennung = hashlib.sha256(json.dumps([zugang.anbieter, v.modell.id, v.anfrage]).encode()).hexdigest()
+    speicher = ein.datenordner() / "speicher" / f"{kennung}.json"
+    if speicher.exists() and not neu:
+        return Ergebnis(Blatt.model_validate_json(speicher.read_text("utf-8")), 0, False, True, 0)
+
+    kosten, geschaetzt = 0.0, False
+
+    def sende(anfrage: str, anzahl: int):
+        nonlocal kosten, geschaetzt
+        _, grenze, erwartet, hoechstens = schaetze(anfrage, schema(i.niveaus), anzahl, len(i.niveaus), v.modell)
+        rest = limit - ein.kosten_monat()[0]
+        if hoechstens > rest:
+            raise Fehler(f"Diese Anfrage könnte bis zu {hoechstens:.4f} $ kosten. In diesem Monat sind noch {max(rest, 0):.2f} $ frei. Es wurde nichts gesendet.")
+        a = zugang.frage(v.modell, anfrage, schema(i.niveaus), grenze)
+        # Ohne Angaben zum Verbrauch zählt die Schätzung, damit die Monatsgrenze trotzdem greift.
+        if not a.ein and not a.kosten:
+            a.kosten, a.geschaetzt = erwartet, True
+        ein.buche(zugang.anbieter, v.modell.id, a.ein, a.aus, a.kosten, a.geschaetzt)
+        kosten += a.kosten
+        geschaetzt |= a.geschaetzt
+        return lies_antwort(a.text, i.niveaus, anzahl)
+
+    titel, aufgaben = sende(v.anfrage, i.anzahl)
+    if fehlend := i.anzahl - len(aufgaben):
+        # Höchstens eine Wiederholung, und nur für die fehlenden Aufgaben.
+        schon = "; ".join(a.titel for a in aufgaben)
+        wunsch = i.wunsch + (f"\nSchon vorhanden, nicht wiederholen: {schon}" if schon else "")
+        try:
+            titel2, weitere = sende(schreibe_anfrage(Inhalt(i.fach, i.klasse, i.niveaus, fehlend, wunsch, i.standards, i.vorlagen)), fehlend)
+            titel, aufgaben = titel or titel2, aufgaben + weitere
+        except Fehler:
+            if not aufgaben:
+                raise
+    if not aufgaben:
+        raise Fehler("Das Modell hat zweimal keine brauchbaren Aufgaben geliefert. Ein anderes Modell oder ein klarerer Wunsch hilft meist.")
+    blatt = Blatt(titel=titel or aufgaben[0].titel, fach=i.fach, klasse=i.klasse, niveaus=i.niveaus, wunsch=i.wunsch, standards=i.standards,
+                  vorlagen=[f"{t.pfad.name}: {t.titel}" for t in v.vorlagen], aufgaben=aufgaben, erstellt=datetime.now().astimezone().isoformat(timespec="seconds"))
+    fehlend = i.anzahl - len(aufgaben)
+    if not fehlend:
+        ein.schreibe_json(speicher, blatt.model_dump())
+    return Ergebnis(blatt, kosten, geschaetzt, False, fehlend)
+
+
+def lege_ab(b: Blatt, unterricht: Path) -> Path:
+    """Neuer Ordner je Arbeitsblatt; vorhandene werden nie überschrieben."""
+    name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|$\x00-\x1f]', " ", b.titel)).strip(" .")[:80] or "Arbeitsblatt"
+    for n in range(1, 1000):
+        ordner = unterricht / "material" / (name if n == 1 else f"{name} ({n})")
+        try:
+            ordner.mkdir(parents=True)
+        except FileExistsError:
+            continue
+        ein.schreibe_json(ordner / "blatt.json", b.model_dump())
+        return ordner
+    raise Fehler(f"Es gibt schon zu viele Ordner mit dem Namen „{name}“.")

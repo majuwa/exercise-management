@@ -1,15 +1,12 @@
 # Übungsblatt
 
-Mac-App für Lehrkräfte an Gemeinschaftsschulen in Baden-Württemberg. Sie erstellt neue Arbeitsblätter aus Standards des Bildungsplans, eigenen Übungen und einem kurzen Wunsch und speichert sie als PDF für die Niveaus G, M und E, mit getrennten Lösungen.
+Erstellt für Lehrkräfte an Gemeinschaftsschulen in Baden-Württemberg neue Arbeitsblätter aus vorhandenen Arbeitsblättern und dem Bildungsplan, als PDF für die Niveaus G, M und E mit getrennten Lösungen.
 
-- Der Bildungsplan kommt im Wortlaut von bildungsplaene-bw.de und liegt danach auf dem Mac.
-- Je Arbeitsblatt gibt es eine KI-Anfrage. Sie enthält nur die ausgewählten Standards und Aufgaben. Vorher steht da, was sie etwa kostet.
-- Zugang über Eden AI (Voreinstellung, EU-Adresse) oder OpenRouter, mit eigenem Schlüssel und Monatsgrenze.
-- Text aus Verlagsmaterial wird nie gesendet.
+**Aktuell: [Python-Backend mit Kommandozeile](backend/README.md)** in `backend/`. Eine Oberfläche kommt später.
 
-**[Installation und erste Schritte](docs/installation.md)**
+Die frühere Electron-App liegt noch in `src/`, wird aber gerade nicht weiterentwickelt. Ihre [Anleitung](docs/installation.md) gilt nur für sie.
 
-## Entwicklung
+## Electron-App (pausiert)
 
 Benötigt Node.js 22.12 oder neuer.
 
