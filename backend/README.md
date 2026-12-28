@@ -9,5 +9,6 @@ Liest vorhandene Arbeitsblätter ein und erzeugt daraus neue, passend zum Bildun
 uv sync                         # Entwicklungsumgebung
 uv run pytest
 uv run ruff check
+uv run uebung start             # die App mit deinen eigenen Einstellungen
 uv run python tests/demo.py     # Oberfläche mit Beispielen und nachgestellter KI
 ```

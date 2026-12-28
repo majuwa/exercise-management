@@ -7,11 +7,11 @@ Erstellt für Lehrkräfte an Gemeinschaftsschulen in Baden-Württemberg neue Arb
 
 ![Vorschau eines Arbeitsblatts](docs/bilder/6-vorschau.png)
 
-Der Code der aktuellen Python-Version liegt in `backend/`.
-
-Die frühere Electron-App liegt noch in `src/`, wird aber gerade nicht weiterentwickelt. Ihre [Anleitung](docs/installation.md) gilt nur für sie.
+Der Code der aktuellen Python-Version liegt in `backend/`. Mit einer echten KI wurde sie noch nicht erprobt, siehe [Known limits](docs/developer-guide.md#known-limits).
 
 ## Electron-App (pausiert)
+
+Die frühere App liegt noch in `src/`, wird aber gerade nicht weiterentwickelt. Ihre [Anleitung](docs/installation.md) gilt nur für sie.
 
 Benötigt Node.js 22.12 oder neuer.
 

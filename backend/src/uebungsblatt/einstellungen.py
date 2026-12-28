@@ -64,7 +64,7 @@ def schluessel(anbieter: Anbieter) -> str:
     except KeyringError:
         wert = None
     if not wert:
-        raise Fehler(f"Es ist kein Schlüssel hinterlegt. Bitte zuerst: uebung schluessel {anbieter}")
+        raise Fehler(f"Es ist kein Schlüssel hinterlegt. Bitte unter Einstellungen eintragen oder im Terminal: uebung schluessel {anbieter}")
     return wert
 
 

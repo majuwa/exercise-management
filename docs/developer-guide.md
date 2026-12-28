@@ -22,15 +22,21 @@ uv run python tests/demo.py     # the interface with sample material and a simul
 uv run uebung start             # the real app with your own settings
 ```
 
-The demo needs no key and keeps everything in a temporary folder. Open the address it prints. Loading a curriculum in it does use the real website.
+The demo needs no key and keeps everything in a temporary folder. Open the address with `?k=demo`; the other one it prints has no key and is refused. To get a worksheet:
+
+1. **Einstellungen:** click **Fächerliste holen**, choose *Mathematik (V2)* and click **Laden**. This uses the real website.
+2. **Sammlung:** enter `~/Documents/Mathe` and click **Einlesen**.
+3. **Neues Blatt:** describe a worksheet, for example `Bruchrechnung`. The demo always returns the same tasks.
+
+On Linux, start the real app with `uv run uebung start --browser`, unless GTK or Qt with Python bindings is installed. It needs a loaded curriculum and an API key.
 
 ## Ideas behind the design
 
 1. **One paid call per worksheet.** Everything that can be done locally is: reading files, search, checking results, typesetting. All levels come from one request. A second call happens only for missing tasks, and only once.
-2. **Show before sending.** The teacher sees the exact request and its price first. The prepared request is an object (`Vorhaben`), and that object is what gets sent.
-3. **Publisher material never leaves the computer.** Unmarked files count as publisher material. Forgetting to mark a file is therefore safe.
+2. **Show before sending.** The teacher first sees the text of the request and its price. The prepared request is an object (`Vorhaben`). Its text is sent unchanged, together with the fixed rules and the JSON schema. A follow-up for missing tasks is sent without asking and is not part of the price shown, but the monthly limit is checked again.
+3. **Publisher material never leaves the computer.** Unmarked files count as publisher material. Forgetting to mark a file is therefore safe. The order is: `verlag` in the nearest `uebung.toml`, then the origin given when reading, then the nearest `uebung.toml`, then the stored value, then `verlag`.
 4. **The model returns data, not a document.** It fills a JSON schema with tasks and solutions. Our layout turns it into a PDF. That keeps answers short, lets teachers edit single tasks and lets schools change the look.
-5. **Do not trust the answer.** Each task is validated, simple arithmetic is recalculated with exact fractions, and unknown formulas are shown as text instead of being guessed.
+5. **Do not trust the answer.** Each task is validated, simple arithmetic is recalculated with exact fractions, and unknown formulas are shown as text instead of being guessed. A wrong result is reported in the interface and on the solution sheet, but does not block anything. The teacher decides.
 
 The reasons for the chosen tools (Typst, NiceGUI, local search) and the rejected alternatives are in the [design document](../openspec/changes/add-python-backend/design.md).
 
@@ -56,10 +62,15 @@ flowchart TD
     ki[ki.py]
     satz[satz.py]
     einstellungen[einstellungen.py]
+    auftrag[auftrag.py]
+    formeln[formeln.py]
+    rechnen[rechnen.py]
   end
   M[modelle.py]
   I --> S --> F --> M
 ```
+
+`texte.py` is left out. Modules in one layer may use each other: `dienst.py` uses `erzeugen.py`, and `sammlung.py` uses `einlesen.py`.
 
 Layers are open: an interface may call a function module directly for a single step, such as listing layouts. If an action needs several steps, it belongs in `dienst.py`, so that both interfaces do the same thing.
 
@@ -109,7 +120,7 @@ sequenceDiagram
 - **Choosing.** `rangfolge` ranks tasks and standards against the request. Automatically, at most three tasks (4,000 characters together) and three standards are used. In the window the teacher can tick others.
 - **Retrieval, not embeddings.** This is the idea of RAG with a local word search. It costs nothing and works offline, but it does not find synonyms.
 - **Price.** `schaetze` returns an expected and a highest price. The highest price must fit into what is left of the monthly limit. Otherwise nothing is sent.
-- **Checking.** `lies_antwort` validates each task alone, so one broken task does not lose the others.
+- **Checking.** `lies_antwort` validates each task alone, so one broken task does not lose the others. Broken tasks are dropped and requested once more. The raw answer is not stored; to debug a bad one, log `a.text` in `erzeuge`.
 - **Typesetting.** A layout is a folder with `layout.typ`. It is copied to a temporary folder together with `daten.json`, and Typst may read only that folder.
 
 ## Data on disk
@@ -121,11 +132,11 @@ sequenceDiagram
 | `~/Unterricht/layouts/<name>/` | Custom layouts |
 | Data folder: `einstellungen.json` | Settings |
 | Data folder: `sammlung.sqlite` | Text of the tasks with path, checksum, origin, subject and class |
-| Data folder: `speicher/` | Answers by hash of provider, model and request |
+| Data folder: `speicher/` | Finished worksheets by hash of provider, model and request text. Incomplete ones are not stored. |
 | Data folder: `kosten.jsonl` | One line per paid call |
 | Keychain, service `uebungsblatt` | API keys |
 
-The data folder is `~/Library/Application Support/uebungsblatt-cli` on a Mac. These environment variables override the defaults:
+The data folder is `~/Library/Application Support/uebungsblatt-cli` on a Mac and `~/.config/uebungsblatt-cli` on Linux. `~/Unterricht` is the default of the setting `ordner` and does not move with the data folder. These environment variables override the defaults:
 
 | Variable | Effect |
 |---|---|
@@ -144,17 +155,25 @@ Keep these when you change something:
 
 ## Common changes
 
-**Read another file format.** Add the extension to `FORMATE` and a branch in `lies_text` in `einlesen.py`. Return plain text with formulas as `$LaTeX$`. Splitting into tasks then works as for every other format.
+**Read another file format.** Add the extension to `FORMATE` and a branch in `lies_text` in `einlesen.py`. Return plain text with formulas as `$LaTeX$`. Put each paragraph on its own line, because tasks are recognised by how a line starts (`Aufgabe 1`, `1.`). Add a test in `test_einlesen.py`, and update the format lists in `cli.py`, `gui.py` and the manual. Unchanged files are skipped, so after changing a reader remove them with `uebung entfernen` and read them again.
 
-**Add an AI provider.** Extend `Anbieter` in `modelle.py`, add name and address to `ANBIETER` in `ki.py` and a function like `_aus_eden` that reads its model list. Add a `modell_<name>` field in `einstellungen.py` and extend `Einstellungen.modell`. `Zugang` expects an API compatible with OpenAI's chat completions, including JSON schema output.
+**Add an AI provider.** `Zugang` expects `GET /models` with a `data` list and an API compatible with OpenAI's chat completions, including JSON schema output.
+
+1. Extend `Anbieter` in `modelle.py` and add name and address to `ANBIETER` in `ki.py`.
+2. Write a function like `_aus_eden` that turns an entry of the model list into a `Modell`, and select it in `Zugang._lade_modelle`. Otherwise the list is read as OpenRouter's and comes back empty without an error.
+3. Add the provider's options for data protection and reasoning in `Zugang.frage`. By default no data protection option is sent.
+4. Add a `modell_<name>` field in `einstellungen.py` and extend `Einstellungen.modell`.
+5. Add a test like `test_openrouter_ohne_datensammler`.
+
+The settings window, `uebung einstellen` and `UEBUNGSBLATT_<NAME>_KEY` then work without further changes.
 
 **Change the prompt.** Edit `REGELN` or `schreibe_anfrage` in `ki.py`. Both are part of the price. Old answers stay valid in the cache when only `REGELN` changes, because the hash covers the request but not the rules. Delete `speicher/` to test a new version.
 
-**Add a field to a worksheet.** Extend `modelle.py` with a default so that old `blatt.json` files still load. If the model should fill it, add it to `schema` and `REGELN`. Pass it on in `daten` in `satz.py` and use it in `layout.typ`.
+**Add a field to a worksheet.** Extend `modelle.py` with a default so that old `blatt.json` files still load. If the model should fill it, add it to `schema` and `REGELN`. Pass it on in `daten` in `satz.py` and use it in `layout.typ`. Custom layouts are copies and need the change too. The cache does not notice changes to `schema` or `REGELN`, so test with `uebung neu … --frisch` or delete `speicher/`.
 
-**Add an action to both interfaces.** Put it in `dienst.py` and call it from `gui.py` and `cli.py`. In the window, run slow work through `run.io_bound`, or the window freezes.
+**Add an action to both interfaces.** Put it in `dienst.py` and call it from `gui.py` and `cli.py`. In the window, run slow work through `run.io_bound`, or the window freezes. Start it with `self.arbeite`, which shows progress and turns `Fehler` into a message. In `cli.py`, `@meldet` below `@app.command()` does the latter.
 
-Larger changes are planned with OpenSpec first, see the [README](../README.md).
+New features and changed behaviour are planned with OpenSpec first, fixes are not. See the [README](../README.md).
 
 ## Testing
 
@@ -170,7 +189,7 @@ Larger changes are planned with OpenSpec first, see the [README](../README.md).
 
 Tests never use the network or a real key. `FalscherAnbieter` in `conftest.py` plays the AI and records what was sent. Sample files are in `tests/fixtures/` of the repository, shared with the Electron app.
 
-CI (`.github/workflows/pruefen.yml`) runs lint and tests on Linux and macOS.
+CI (`.github/workflows/pruefen.yml`) runs lint and tests on Linux and macOS and opens the real window on macOS. It also tests the paused Electron app, which shares `tests/fixtures/`.
 
 To renew the screenshots after a change to the window:
 
@@ -178,12 +197,12 @@ To renew the screenshots after a change to the window:
 npm install && npx playwright install chromium     # once, in the main folder
 cd backend
 uv run python tests/demo.py                        # first terminal
-node tests/bilder.cjs                              # second terminal
+cd backend && node tests/bilder.cjs                # second terminal, from the main folder
 ```
 
 ## Known limits
 
-- No call with a real key has been made yet, so quality and true cost are unknown. Tests use a simulated provider.
+- No call with a real key has been made yet, so quality and true cost are unknown. Tests use a simulated provider. For a first call, set a low limit at the provider and with `uebung einstellen --limit 1`, look at the request with `uebung neu … --vorschau`, then compare the cost shown with the provider's own figures.
 - Reading and search have been tested with small sample files, not with a teacher's real collection.
 - Scans, images and drawings are not read.
 - Curriculum versions that exist only as PDF cannot be loaded. The import depends on the structure of the ministry's website.
@@ -201,11 +220,16 @@ node tests/bilder.cjs                              # second terminal
 | Bezug | reference to a standard, such as 3.1.1 (16) |
 | Bereich | area of the curriculum |
 | Dienst | service |
+| `ein` | alias for the module `einstellungen`; in `ki.py` input tokens, with `aus` for output tokens |
 | einlesen | read in, import |
 | erzeugen | generate |
+| `f`, `l` in `Item` | question (Frage), solution (Lösung) |
 | Fehler | expected error with a message for the user |
+| `grenze` | limit of output tokens |
 | Herkunft: eigen, offen, verlag | origin: own, open licence, publisher |
+| Lücke, Zeilen | gap to fill in (`___`), writing lines |
 | Niveau G, M, E | level: basic, middle, advanced |
+| `plane`, `schaetze`, `frage`, `setze` | plan, estimate the price, ask the model, typeset |
 | Sammlung | collection |
 | Satz, setzen | typesetting, to typeset |
 | Schlüssel | API key |

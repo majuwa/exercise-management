@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from . import auftrag, bildungsplan, dienst, erzeugen, satz
 from . import einstellungen as ein
 from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Herkunft
-from .texte import geld
+from .texte import geld, lesebericht
 
 app = typer.Typer(help="Neue Arbeitsblätter aus eigenen Arbeitsblättern und dem Bildungsplan.", no_args_is_help=True, pretty_exceptions_enable=False, add_completion=False)
 plan_app = typer.Typer(help="Bildungspläne laden und durchsuchen.", no_args_is_help=True)
@@ -50,7 +50,7 @@ def einlesen(
 
 
 def _zeige_bericht(b) -> None:
-    typer.echo(f"{b.neu} Dateien gelesen, {b.aufgaben} Aufgaben gefunden, {b.unveraendert} Dateien unverändert.")
+    typer.echo("\n".join(lesebericht(b)))
     for pfad, text in b.fehler:
         typer.secho(f"  {pfad.name}: {text}", fg="yellow")
     if b.neu and b.ohne_herkunft:

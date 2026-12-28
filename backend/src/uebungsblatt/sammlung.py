@@ -39,6 +39,7 @@ class Bericht:
     unveraendert: int = 0
     aufgaben: int = 0
     ohne_herkunft: int = 0
+    gesperrt: int = 0
     fehler: list[tuple[Path, str]] = None  # type: ignore[assignment]
 
     def __post_init__(self):
@@ -59,13 +60,16 @@ class Sammlung:
 
     def einlesen(self, pfade: list[Path], herkunft: Herkunft | None, fach: str | None, klasse: str | None) -> Bericht:
         """Liest Dateien und ganze Ordner. Unveränderte Dateien werden übersprungen, Angaben aber übernommen.
-        Es gelten die übergebenen Angaben, sonst die aus uebung.toml. Ohne Angabe gilt neues Material als Verlagsmaterial."""
+        Es gelten die übergebenen Angaben, sonst die aus uebung.toml. Ohne Angabe gilt neues Material als Verlagsmaterial.
+        Was in uebung.toml als Verlagsmaterial steht, bleibt es auch, wenn für den ganzen Ordner etwas anderes übergeben wird."""
         b = Bericht()
         angaben = Angaben()
         with closing(self._db()) as db:
             for pfad, wurzel in _dateien(pfade):
                 a = angaben.fuer(pfad, wurzel)
-                h, fa, kl = herkunft or a.herkunft, fach or a.fach, klasse or a.klasse
+                gesperrt = a.herkunft == "verlag" and herkunft not in (None, "verlag")
+                b.gesperrt += gesperrt
+                h, fa, kl = "verlag" if gesperrt else herkunft or a.herkunft, fach or a.fach, klasse or a.klasse
                 b.ohne_herkunft += h is None
                 try:
                     summe = hashlib.sha256(pfad.read_bytes()).hexdigest()

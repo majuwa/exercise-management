@@ -151,3 +151,12 @@ def test_fach_als_kuerzel_name_oder_kennung(material, eingelesen, gewaehlt):
     e = einstellungen.lade()
     erzeugen.sammlung(e).einlesen([material], "eigen", eingelesen, "6")
     assert erzeugen.vorschlaege(e, "Brüche", fach=gewaehlt, klasse="6", niveaus=["G"])[1]
+
+
+def test_verlag_im_unterordner_bleibt_verlag(material):
+    (material / "buch").mkdir()
+    (material / "buch" / "seite.txt").write_text("Aufgabe 1\nBrüche aus dem Buch addieren.")
+    (material / "buch" / "uebung.toml").write_text('herkunft = "verlag"')
+    assert "1 Dateien bleiben Verlagsmaterial" in uebung("einlesen", material, "--herkunft", "eigen")
+    herkunft = {t.pfad.name: t.herkunft for t in erzeugen.sammlung(einstellungen.lade()).alle()}
+    assert herkunft == {"brueche.txt": "eigen", "seite.txt": "verlag"}

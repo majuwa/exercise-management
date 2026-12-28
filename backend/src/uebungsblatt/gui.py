@@ -13,7 +13,7 @@ from . import bildungsplan, dienst, erzeugen, satz
 from . import einstellungen as ein
 from .ki import ANBIETER, Zugang
 from .modelle import NIVEAUS, Aufgabe, Blatt, Fehler, Item
-from .texte import geld
+from .texte import geld, lesebericht
 
 KLASSEN = ["5", "6", "7", "8", "9", "10"]
 HERKUNFT = {"": "wie in uebung.toml", "eigen": "Selbst erstellt", "offen": "Freie Lizenz (OER)", "verlag": "Verlagsmaterial"}
@@ -373,8 +373,7 @@ class Oberflaeche:
         if not (self.quelle.value or "").strip():
             raise Fehler("Bitte einen Ordner oder eine Datei angeben.")
         b = await run.io_bound(erzeugen.sammlung(self.e).einlesen, [Path(self.quelle.value.strip())], self.herkunft.value or None, (self.quellfach.value or "").strip() or None, self.quellklasse.value)
-        text = f"{b.neu} Dateien gelesen, {b.aufgaben} Aufgaben gefunden, {b.unveraendert} Dateien unverändert."
-        self.lesebericht.text = "\n".join([text, *(f"{p.name}: {t}" for p, t in b.fehler)])
+        self.lesebericht.text = "\n".join([*lesebericht(b), *(f"{p.name}: {t}" for p, t in b.fehler)])
         self._zeige_sammlung()
 
     def _zeige_sammlung(self) -> None:

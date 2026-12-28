@@ -14,7 +14,7 @@ The system SHALL read PDF, DOCX, DOC, PPTX, PPT, Markdown and text files from gi
 - **THEN** unchanged files are skipped and changed files replace their old tasks
 
 ### Requirement: Keep publisher material local
-The system SHALL treat files as publisher material unless marked otherwise and SHALL NOT send their text to a model.
+The system SHALL treat files as publisher material unless marked otherwise and SHALL NOT send their text to a model. A publisher mark in `uebung.toml` SHALL win over an origin given for a whole folder.
 
 #### Scenario: Unmarked files match a request
 - **WHEN** only unmarked tasks match a request

@@ -34,6 +34,8 @@ const ziel = join(__dirname, '..', '..', 'docs', 'bilder')
 
     await reiter('Sammlung')
     await p.getByLabel('Ordner oder Datei').fill('~/Documents/Mathe')
+    await p.getByLabel('Herkunft').first().click()
+    await p.getByRole('option', { name: 'Selbst erstellt' }).click()
     await knopf('Einlesen')
     await p.getByText('Dateien gelesen').waitFor()
     await bild('3-sammlung')
