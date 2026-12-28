@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { nachrechnen } from '../../../shared/rechnen'
 import type { Arbeitsblatt, Niveau, Vorschau } from '../../../shared/types'
 import { api, geld } from '../api'
@@ -18,19 +18,46 @@ export function Blatt({ blatt, meldung, zurueck, geaendert }: {
   const [titel, setTitel] = useState(blatt.titel)
   const { laeuft, fehler, tue, vergiss } = useAktion()
 
-  const speichere = (b: Arbeitsblatt) => tue('speichern', async () => { geaendert(await api.blattSpeichern(b)); setDateien([]); return true })
-  const setzeAufgabe = (i: number, a: Aufgabe) => speichere({ ...blatt, aufgaben: blatt.aufgaben.map((x, k) => (k === i ? a : x)) })
+  const sichern = useAktion()
+
+  // Änderungen erscheinen sofort und werden der Reihe nach gespeichert. Jede baut auf der vorigen auf,
+  // damit zwei schnelle Änderungen sich nicht gegenseitig überschreiben.
+  const stand = useRef(blatt)
+  const gespeichert = useRef(blatt)
+  const warteschlange = useRef<Promise<unknown>>(Promise.resolve())
+  const zeige = (b: Arbeitsblatt) => { stand.current = b; geaendert(b) }
+
+  const speichere = (aendere: (b: Arbeitsblatt) => Arbeitsblatt) => {
+    const neu = aendere(stand.current)
+    zeige(neu)
+    setDateien([])
+    const lauf = warteschlange.current.then(async () => {
+      try {
+        gespeichert.current = await api.blattSpeichern(neu)
+      } catch (e) {
+        // Gibt es schon eine neuere Änderung, entscheidet deren Speichern über den Stand.
+        if (stand.current === neu) { zeige(gespeichert.current); setTitel(gespeichert.current.titel) }
+        throw e
+      }
+      if (stand.current === neu) zeige(gespeichert.current)
+      return true
+    })
+    warteschlange.current = lauf.catch(() => {})
+    return sichern.tue('speichern', () => lauf)
+  }
+  const setzeAufgabe = (i: number, a: Aufgabe) => speichere((b) => ({ ...b, aufgaben: b.aufgaben.map((x, k) => (k === i ? a : x)) }))
   const ungeprueft = blatt.aufgaben.filter((a) => !a.geprueft).length
 
   return (
     <>
       <button className="link" onClick={zurueck}>‹ Alle Arbeitsblätter</button>
       <header>
-        <input className="titel" aria-label="Titel des Arbeitsblatts" value={titel} onChange={(e) => setTitel(e.target.value)}
-          onBlur={() => { const t = titel.trim(); if (!t) setTitel(blatt.titel); else if (t !== blatt.titel) void speichere({ ...blatt, titel: t }) }} />
+        <input className="titel" aria-label="Titel des Arbeitsblatts" value={titel} readOnly={!!laeuft} onChange={(e) => setTitel(e.target.value)}
+          onBlur={() => { const t = titel.trim(); if (!t) setTitel(blatt.titel); else if (t !== blatt.titel) void speichere((b) => ({ ...b, titel: t })) }} />
       </header>
       {hinweis && <Meldung art="gut" zu={() => setHinweis(null)}>{hinweis}</Meldung>}
       {fehler && <Meldung zu={vergiss}>{fehler}</Meldung>}
+      {sichern.fehler && <Meldung zu={sichern.vergiss}>{sichern.fehler}</Meldung>}
 
       <div className="zweispaltig">
         <div>
@@ -40,10 +67,13 @@ export function Blatt({ blatt, meldung, zurueck, geaendert }: {
           {blatt.aufgaben.map((a, i) => (
             <AufgabeKarte key={i} nr={i + 1} aufgabe={a} niveau={niveau} blattId={blatt.id} gesperrt={!!laeuft}
               setze={(neu) => setzeAufgabe(i, neu)}
-              loesche={blatt.aufgaben.length > 1 ? () => void speichere({ ...blatt, aufgaben: blatt.aufgaben.filter((_, k) => k !== i) }) : undefined}
+              loesche={blatt.aufgaben.length > 1 ? () => void speichere((b) => ({ ...b, aufgaben: b.aufgaben.filter((_, k) => k !== i) })) : undefined}
               neu={(wunsch) => tue('neu', async () => {
+                await warteschlange.current
                 const r = await api.aufgabeNeu(blatt.id, i, wunsch)
-                geaendert(r.blatt); setDateien([])
+                gespeichert.current = r.blatt
+                zeige(r.blatt)
+                setDateien([])
                 setHinweis(`Aufgabe ${i + 1} ist neu, für ${r.verbrauch.geschaetzt ? 'etwa ' : ''}${geld(r.verbrauch.kosten)}.`)
                 return true
               })} />
@@ -53,19 +83,19 @@ export function Blatt({ blatt, meldung, zurueck, geaendert }: {
           <section className="karte">
             <h2>Als PDF speichern</h2>
             <label className="feld">Schriftgröße
-              <select value={blatt.optionen.schrift} onChange={(e) => void speichere({ ...blatt, optionen: { ...blatt.optionen, schrift: Number(e.target.value) } })}>
+              <select value={blatt.optionen.schrift} disabled={!!laeuft} onChange={(e) => { const schrift = Number(e.target.value); void speichere((b) => ({ ...b, optionen: { ...b.optionen, schrift } })) }}>
                 {[10, 11, 12, 13, 14, 16, 18].map((s) => <option key={s} value={s}>{s} pt</option>)}
               </select>
             </label>
             <label className="feld">Niveau auf dem Blatt
-              <select value={blatt.optionen.niveauAnzeige} onChange={(e) => void speichere({ ...blatt, optionen: { ...blatt.optionen, niveauAnzeige: e.target.value as 'name' } })}>
+              <select value={blatt.optionen.niveauAnzeige} disabled={!!laeuft} onChange={(e) => { const niveauAnzeige = e.target.value as 'name'; void speichere((b) => ({ ...b, optionen: { ...b.optionen, niveauAnzeige } })) }}>
                 <option value="name">als Buchstabe (G, M, E)</option>
                 <option value="symbol">als neutrales Zeichen</option>
                 <option value="keine">gar nicht</option>
               </select>
             </label>
             {ungeprueft > 0 && <Meldung art="hinweis">{ungeprueft === 1 ? 'Bei einer Aufgabe sind' : `Bei ${ungeprueft} Aufgaben sind`} die Lösungen noch nicht geprüft.</Meldung>}
-            <button className="haupt breit" disabled={!!laeuft} onClick={() => tue('export', async () => setDateien(await api.exportieren(blatt.id)))}>{laeuft === 'export' ? 'PDFs entstehen …' : 'PDFs speichern'}</button>
+            <button className="haupt breit" disabled={!!laeuft} onClick={() => tue('export', async () => { await warteschlange.current; setDateien(await api.exportieren(blatt.id)) })}>{laeuft === 'export' ? 'PDFs entstehen …' : 'PDFs speichern'}</button>
             {dateien.length > 0 && (
               <ul className="dateien">
                 {dateien.map((d) => (

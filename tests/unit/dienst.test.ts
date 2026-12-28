@@ -13,7 +13,7 @@ import { aufgabe, edenModelle, openrouterModelle } from '../hilfen'
 const SCHLUESSEL = 'sk-geheim-12345'
 let ordner: string, appDaten: string, dienst: Dienst
 let gesendet: { url: string; init: RequestInit; body: any }[]
-let antworten: (string | number | { text: string; cost: number })[]
+let antworten: (string | number | { text: string; cost?: number; ohneVerbrauch?: boolean })[]
 let gedruckt: string[]
 
 const plan: Bildungsplan = {
@@ -38,6 +38,7 @@ const laden = (async (url: string, init: RequestInit = {}) => {
   if (a === undefined) throw new Error('offline')
   if (typeof a === 'number') return new Response('', { status: a })
   const [text, cost] = typeof a === 'string' ? [a, undefined] : [a.text, a.cost]
+  if (typeof a === 'object' && a.ohneVerbrauch) return Response.json({ choices: [{ message: { content: text }, finish_reason: 'stop' }] })
   return Response.json({ choices: [{ message: { content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 500, ...(cost ? { cost } : {}) } })
 }) as typeof fetch
 
@@ -132,6 +133,14 @@ describe('Kosten', () => {
     await dienst.einstellungenSpeichern({ limit: 0.0001 })
     await expect(dienst.erzeugen(auswahl(), false)).rejects.toThrow('Es wurde nichts gesendet')
     expect(gesendet).toHaveLength(0)
+  })
+  test('zählt die Schätzung, wenn der Anbieter keinen Verbrauch nennt', async () => {
+    antworten = [{ text: blattText(2), ohneVerbrauch: true }]
+    const { kosten } = await dienst.vorschau(auswahl(), false)
+    const { verbrauch } = await dienst.erzeugen(auswahl(), false)
+    expect(kosten).toBeGreaterThan(0)
+    expect(verbrauch).toMatchObject({ kosten, geschaetzt: true })
+    expect((await dienst.status()).verbrauchtMonat).toBeCloseTo(kosten, 12)
   })
   test('zählt den laufenden Monat', async () => {
     antworten = [blattText(2)]

@@ -165,12 +165,19 @@ test('vom leeren Start bis zum PDF', async () => {
   await starte()
   await seite.getByRole('button', { name: /Brüche im Stadion/ }).click()
   await expect(seite.getByText('Bei 2 Aufgaben sind die Lösungen noch nicht geprüft.')).toBeVisible()
+  // Titel verlassen und sofort abhaken: Beide Änderungen müssen ankommen.
+  await seite.getByLabel('Titel des Arbeitsblatts').fill('Brüche im Zoo')
   await seite.locator('.aufgabe').first().getByLabel(/Lösungen geprüft/).check()
+  const datei = join(ordner, 'material', 'arbeitsblaetter')
+  await expect.poll(() => {
+    const b = JSON.parse(readFileSync(join(datei, readdirSync(datei).find((d) => d.endsWith('.json'))!), 'utf8'))
+    return [b.titel, b.aufgaben[0].geprueft]
+  }).toEqual(['Brüche im Zoo', true])
   await seite.getByLabel('Niveau auf dem Blatt').selectOption('symbol')
   await seite.getByRole('button', { name: 'PDFs speichern' }).click()
   await expect(seite.locator('.dateien li')).toHaveCount(5)
   await bild('8-pdf')
-  const pdfs = join(ordner, 'material', 'Brüche im Stadion')
+  const pdfs = join(ordner, 'material', 'Brüche im Zoo')
   expect(readdirSync(pdfs)).toHaveLength(4)
 
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
@@ -180,10 +187,10 @@ test('vom leeren Start bis zum PDF', async () => {
     for (let n = 1; n <= pdf.numPages; n++) text += (await (await pdf.getPage(n)).getTextContent()).items.map((i) => ('str' in i ? i.str : '')).join(' ')
     return text
   }
-  const g = await pdfText('Brüche im Stadion – G.pdf')
+  const g = await pdfText('Brüche im Zoo – G.pdf')
   expect(g).toContain('Aufgabe 1')
   expect(g).not.toMatch(/Niveau|LOESUNG|Lösung/)
-  expect(await pdfText('Brüche im Stadion – Lösungen.pdf')).toMatch(/Niveau G.*LOESUNG/s)
+  expect(await pdfText('Brüche im Zoo – Lösungen.pdf')).toMatch(/Niveau G.*LOESUNG/s)
   if (bilder) for (const d of readdirSync(pdfs)) writeFileSync(join(bilder, d), readFileSync(join(pdfs, d)))
 })
 
