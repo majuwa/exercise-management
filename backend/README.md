@@ -24,6 +24,31 @@ uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 
 Vor dem Senden zeigt `uebung neu`, welche Standards und Vorlagen es gefunden hat und was die Anfrage kostet. Das Ergebnis liegt in `~/Unterricht/material/<Titel>/`.
 
+## Ordner mit Datei
+
+Statt Fach, Klasse und Herkunft jedes Mal einzutippen, kann im Ordner eine `uebung.toml` liegen:
+
+```sh
+uebung vorbereiten ~/Documents/Mathe        # legt die Datei zum Ausfüllen an
+uebung los ~/Documents/Mathe                # liest den Ordner ein und erzeugt alle Blätter
+```
+
+```toml
+fach = "M"
+klasse = "6"
+herkunft = "eigen"
+
+[[blatt]]
+wunsch = "Bruchrechnung, Thema Fußball"
+
+[[blatt]]
+wunsch = "Flächeninhalt von Rechtecken"
+niveau = "GM"
+anzahl = 3
+```
+
+Unterordner können eine eigene `uebung.toml` haben, zum Beispiel mit `herkunft = "verlag"` für Seiten aus dem Schulbuch.
+
 | Befehl | Zweck |
 |---|---|
 | `uebung neu … --vorschau` | zeigt die ganze Anfrage, sendet nichts |

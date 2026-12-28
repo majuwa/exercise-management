@@ -7,6 +7,7 @@
 - [x] 1.3 Read DOC on a Mac without LibreOffice; verify on the macOS runner
 - [x] 1.4 Search tasks locally; verify that related words match and unrelated ones do not
 - [ ] 1.5 Read five to ten real worksheets and correct what is misread
+- [x] 1.6 Read settings and worksheet requests from `uebung.toml`; verify with overrides in a subfolder and faulty files
 
 ## 2. Curriculum
 

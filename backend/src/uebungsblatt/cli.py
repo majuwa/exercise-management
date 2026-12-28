@@ -8,7 +8,7 @@ import httpx
 import typer
 from pydantic import ValidationError
 
-from . import bildungsplan, erzeugen, satz
+from . import auftrag, bildungsplan, erzeugen, satz
 from . import einstellungen as ein
 from .ki import Zugang
 from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Herkunft
@@ -51,11 +51,15 @@ def einlesen(
 ):
     """Arbeitsblätter in die Sammlung aufnehmen oder aktualisieren."""
     b = erzeugen.sammlung(ein.lade()).einlesen(pfade, herkunft, fach, klasse)
+    _zeige_bericht(b)
+
+
+def _zeige_bericht(b) -> None:
     typer.echo(f"{b.neu} Dateien gelesen, {b.aufgaben} Aufgaben gefunden, {b.unveraendert} Dateien unverändert.")
     for pfad, text in b.fehler:
         typer.secho(f"  {pfad.name}: {text}", fg="yellow")
-    if b.neu and herkunft is None:
-        typer.echo("Ohne --herkunft gelten neue Dateien als Verlagsmaterial und werden nie an die KI gesendet.\nFür eigenes Material denselben Befehl mit „--herkunft eigen“ wiederholen.")
+    if b.neu and b.ohne_herkunft:
+        typer.echo("Ohne --herkunft gelten neue Dateien als Verlagsmaterial und werden nie an die KI gesendet.\nFür eigenes Material „--herkunft eigen“ angeben oder herkunft in uebung.toml eintragen.")
 
 
 @app.command()
@@ -100,14 +104,24 @@ def neu(
 ):
     """Ein neues Arbeitsblatt erzeugen."""
     e = ein.lade()
-    stufen = [n for n in NIVEAUS if n in niveaus.upper()]
-    if not stufen or set(niveaus.upper()) - set(NIVEAUS):
-        raise Fehler("Als Niveau gehen G, M und E, zum Beispiel --niveau GM.")
-    layout = layout or e.layout
+    a = _auftrag(wunsch=wunsch, fach=fach, klasse=klasse, niveau=niveaus, anzahl=anzahl, vorlagen=vorlagen, standards=standard, layout=layout)
+    _ein_blatt(e, a, aufgabe, vorschau, ja, frisch)
+
+
+def _auftrag(**felder) -> auftrag.BlattAuftrag:
+    try:
+        return auftrag.BlattAuftrag(**felder)
+    except ValidationError as x:
+        raise Fehler(x.errors()[0]["msg"].removeprefix("Value error, ")) from None
+
+
+def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int] | None, vorschau: bool, ja: bool, frisch: bool) -> None:
+    layout = a.layout or e.layout
     if layout not in satz.layouts(e.pfad):
         raise Fehler(f"Das Layout „{layout}“ gibt es nicht. Vorhanden: {', '.join(satz.layouts(e.pfad))}")
     zugang = Zugang(e.anbieter, "" if vorschau else ein.schluessel(e.anbieter))
-    v = erzeugen.plane(e, zugang, wunsch, fach=fach, klasse=klasse, niveaus=stufen, anzahl=anzahl, vorlagen=vorlagen, aufgaben=aufgabe, standards=standard)
+    v = erzeugen.plane(e, zugang, a.wunsch, fach=a.fach or "", klasse=a.klasse or "", niveaus=auftrag.lies_niveaus(a.niveau), anzahl=a.anzahl,
+                      vorlagen=a.vorlagen, aufgaben=aufgabe, standards=a.standards)
 
     typer.secho("Standards", bold=True)
     for s in v.inhalt.standards:
@@ -126,7 +140,8 @@ def neu(
         typer.echo("\n" + v.anfrage)
         return
     if not ja and not typer.confirm("Senden?", default=True):
-        raise typer.Exit(0)
+        typer.echo("Nicht gesendet.")
+        return
 
     erg = erzeugen.erzeuge(v, zugang, e.limit, frisch)
     ordner = erzeugen.lege_ab(erg.blatt, e.pfad)
@@ -136,6 +151,55 @@ def neu(
     if erg.fehlend:
         typer.secho(f"{erg.fehlend} Aufgaben waren unvollständig und fehlen.", fg="yellow")
     _pruefhinweis(erg.blatt)
+
+
+@app.command()
+@meldet
+def los(
+    ordner: Annotated[Path, typer.Argument(help="Ordner mit Arbeitsblättern und einer uebung.toml")] = Path("."),
+    vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfragen nur zeigen, nichts senden")] = False,
+    ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
+    frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
+):
+    """Einen Ordner einlesen und alle Blätter aus seiner uebung.toml erzeugen."""
+    e = ein.lade()
+    ordner = ordner.expanduser().resolve()
+    datei = ordner / auftrag.NAME
+    if not datei.is_file():
+        raise Fehler(f"In {ordner} gibt es keine {auftrag.NAME}. Mit „uebung vorbereiten ORDNER“ legst du eine an.")
+    a = auftrag.lies(datei)
+    if not a.blatt:
+        raise Fehler(f"In {datei} steht kein Abschnitt [[blatt]] mit einem Wunsch.")
+    blaetter = [b.model_copy(update={"fach": b.fach or a.fach, "klasse": b.klasse or a.klasse}) for b in a.blatt]
+    if any(not b.fach for b in blaetter):
+        raise Fehler(f"In {datei} fehlt das Fach.")
+    _zeige_bericht(erzeugen.sammlung(e).einlesen([ordner], None, None, None))
+    misslungen = 0
+    for i, b in enumerate(blaetter, 1):
+        typer.secho(f"\nBlatt {i} von {len(blaetter)}: {b.wunsch}", bold=True, fg="cyan")
+        try:
+            _ein_blatt(e, b, None, vorschau, ja, frisch)
+        except Fehler as x:
+            # Ein Problem bei einem Blatt soll die übrigen nicht verhindern.
+            typer.secho(str(x), fg="red", err=True)
+            misslungen += 1
+    if misslungen:
+        raise typer.Exit(1)
+
+
+@app.command()
+@meldet
+def vorbereiten(ordner: Annotated[Path, typer.Argument()] = Path(".")):
+    """Eine uebung.toml zum Ausfüllen in einen Ordner legen."""
+    datei = ordner.expanduser() / auftrag.NAME
+    if not datei.parent.is_dir():
+        raise Fehler(f"Den Ordner {datei.parent} gibt es nicht.")
+    try:
+        with datei.open("x", encoding="utf-8") as f:
+            f.write(auftrag.VORLAGE)
+    except FileExistsError:
+        raise Fehler(f"{datei} gibt es schon.") from None
+    typer.echo(f"Angelegt: {datei}\nDatei ausfüllen, dann: uebung los {ordner}")
 
 
 def _pruefhinweis(b: Blatt) -> None:

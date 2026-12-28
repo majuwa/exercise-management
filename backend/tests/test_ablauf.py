@@ -120,3 +120,39 @@ def test_geaenderte_datei_und_entfernen(material):
     uebung("entfernen", material)
     assert "Nichts gefunden" in uebung("sammlung")
     assert (material / "brueche.txt").exists()
+
+
+def test_ordner_mit_datei(material, umgebung, anbieter):
+    assert "Angelegt" in uebung("vorbereiten", material)
+    assert "gibt es schon" in uebung("vorbereiten", material, code=1)
+    datei = material / "uebung.toml"
+    # Die unveränderte Vorlage ist gültig und lässt Material zunächst gesperrt.
+    assert "Verlagsmaterial" in uebung("los", material, "--vorschau")
+
+    (material / "Buch").mkdir()
+    (material / "Buch" / "seite.txt").write_text("Aufgabe 1\nBrüche aus dem Buch erweitern.")
+    (material / "Buch" / "uebung.toml").write_text('herkunft = "verlag"')
+    datei.write_text("""fach = "M"\nklasse = 6\nherkunft = "eigen"
+[[blatt]]\nwunsch = "Brüche"\nanzahl = 1\nniveau = "G"
+[[blatt]]\nwunsch = "Unmöglich"\nstandards = ["9.9 (9)"]
+[[blatt]]\nwunsch = "Zahlen runden"\nanzahl = 1\n""", "utf-8")
+    anbieter.antworten = [[aufgabe("A", "G")], [aufgabe("B")]]
+    aus = uebung("los", material, "--ja", code=1)
+    assert "Den Standard „9.9 (9)“ gibt es" in aus
+    assert "Blatt 3 von 3" in aus
+    gesendet = [g["messages"][1]["content"] for g in anbieter.gesendet]
+    assert len(gesendet) == 2
+    assert "Klasse 6. Niveaus: G." in gesendet[0]
+    assert "Addiere die Brüche" in gesendet[0]
+    assert "aus dem Buch" not in "".join(gesendet)
+    assert "seite.txt, verlag" in uebung("sammlung")
+
+
+@pytest.mark.parametrize(("inhalt", "meldung"), [
+    ("fach = M", "nicht lesbar"), ('fahc = "M"', "„fahc“: Diese Angabe gibt es nicht"), ('herkunft = "buch"', "herkunft"),
+    ('fach = "M"\n[[blatt]]\nanzahl = 2', "blatt > 1 > wunsch“: Diese Angabe fehlt"), ('fach = "M"\n[[blatt]]\nwunsch = "x"\nniveau = "X"', "Als Niveau gehen"),
+    ('fach = "M"', "kein Abschnitt"), ('[[blatt]]\nwunsch = "x"', "fehlt das Fach")])
+def test_fehler_in_der_datei(material, anbieter, inhalt, meldung):
+    (material / "uebung.toml").write_text(inhalt, "utf-8")
+    assert meldung in uebung("los", material, code=1).replace("\n", " ")
+    assert anbieter.gesendet == []

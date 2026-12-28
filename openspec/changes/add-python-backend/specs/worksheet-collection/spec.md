@@ -19,3 +19,14 @@ The system SHALL treat files as publisher material unless marked otherwise and S
 #### Scenario: Unmarked files match a request
 - **WHEN** only unmarked tasks match a request
 - **THEN** none of them is sent and the system says how many were left out
+
+### Requirement: Settings file in a folder
+The system SHALL read subject, class and origin from `uebung.toml` in a worksheet folder, let subfolders override them, and create every worksheet listed in the file with one command.
+
+#### Scenario: Subfolder with textbook pages
+- **WHEN** a folder is marked as own material and a subfolder as publisher material
+- **THEN** only tasks from outside the subfolder can be sent
+
+#### Scenario: Mistake in the file
+- **WHEN** the file contains an unknown or missing setting
+- **THEN** the system names it and sends nothing
