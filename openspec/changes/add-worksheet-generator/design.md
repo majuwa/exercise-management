@@ -1,0 +1,91 @@
+# Design
+
+## Context
+
+See `proposal.md` for the motivation. The repository has no application code. These facts shape the approach:
+
+- **School type.** The request says "Gesamtschule". In Baden-Württemberg this is read as Gemeinschaftsschule, which uses the Gemeinsamer Bildungsplan der Sekundarstufe I with the levels G, M and E.
+- **Curriculum versions.** Biology, chemistry, physics, technology and AES have revised plans (V3.0) that take effect class by class from 2026/27. Mathematics and German are on V2. Several versions must therefore coexist.
+- **Copyright.** According to a [2026 training deck for teachers from Rhineland-Palatinate](https://bildung.rlp.de/fileadmin/user_upload/imedia.bildung.rlp.de/Logos_und_Bilder/2026/Praesentationen/KI-Urheberrecht-Schulalltag_Dufeu.pdf), the nationwide agreement on copying in schools forbids entering content from textbooks into AI systems. This is a secondary source and not legal advice.
+- **Providers.** Both offer a chat completions API with JSON schema output. Fees when buying credit are 5.5% for [OpenRouter Standard](https://openrouter.ai/pricing.md) and, [according to Eden AI](https://www.edenai.co/post/openrouter-eu-endpoint-vs-eden-ai), also 5.5% for Eden AI. OpenRouter includes EU routing only from its Business plan (8%). Eden AI says it includes it for self-serve customers.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One model call per worksheet, with everything else done locally.
+- A teacher can install and start the app without knowing Python.
+- The curriculum text in the app is the ministry's wording, never a model's paraphrase.
+
+**Non-Goals:**
+
+- Embeddings, vector search or agents. Teachers pick the standards themselves, so retrieval would only add cost and errors.
+- A hosted service.
+
+## Decisions
+
+### Local web app in Python
+
+A Python 3.12 server built with FastAPI listens on `127.0.0.1` only and serves a German single-page interface in plain HTML, CSS and JavaScript. A double-clickable `Start.command` installs uv if the teacher agrees, starts the server and opens the browser.
+
+Python is chosen because the curriculum converter already exists in Python and the PDF readers are mature. Electron or Tauri would give a more native window but add a second language and a build pipeline. A SwiftUI app would need a rewrite of the converter. A packaged `.app` can follow once the workflow has proven itself.
+
+The server checks the `Host` and `Origin` headers and requires a token created at start, so that other websites open in the browser cannot trigger paid requests.
+
+### Files instead of a database
+
+Data lives in `~/Unterricht`, using the folders `bildungsplan/`, `vorlagen/` and `material/` that the teacher's existing planning workflow uses. Worksheets are JSON files next to their PDFs. The monthly cost log is a local file. One teacher's library is small enough to load into memory. SQLite was considered and would only make the files harder to inspect and back up.
+
+### Curriculum import by rules
+
+The importer builds on the teacher's existing converter, which reads the three level columns by position and checks its own numbering. That converter has been tested on Protestant religious education only. Mathematics (V2) and one V3.0 subject are added as test cases. If a layout cannot be read reliably, the import marks entries as unconfirmed.
+
+### One compact request
+
+| Part | Approximate tokens |
+|------|-------------------:|
+| Fixed rules and output schema | 800 |
+| Three or four standards with levels | 350 |
+| Selected exercise parts | 800 |
+| Instruction | 100 |
+| **Input** | **about 2,050** |
+| Three tasks, three levels, with solutions | **about 1,000 output** |
+
+These are estimates from a hand-written sample, not measurements. At the [OpenRouter prices](https://openrouter.ai/api/v1/models) listed on 27 December 2026, this comes to about 0.04 US cents with `mistralai/mistral-5-flash` ($0.084 in, $0.24 out per million tokens) and about 1.4 US cents with `openai/gpt-6.2-sol` ($2 in, $10 out). Reasoning tokens are billed as output and can multiply this, so reasoning is set to the lowest level the model allows.
+
+Measures that keep the request small:
+
+- The model returns content as compact JSON and never layout.
+- Shared task text is returned once, with only the differences per level.
+- Source text is cleaned of headers, footers and repeated spaces.
+- `max_tokens` is set from the number of tasks and levels.
+- Regenerating one task sends that task and its standards, not the whole sheet.
+- Identical requests are answered from a local cache keyed by a hash of provider, model and request.
+
+Prompt caching by the provider is not relied on, because requests this short may fall below the providers' minimum sizes.
+
+### One client, two presets
+
+Both providers are reached through one HTTP client with a preset for each: base URL, model list, price source and extra options. The default is Eden AI at `https://api.eu.edenai.run/v3`. OpenRouter requests set `provider.data_collection` to `deny` and `require_parameters` to `true`. Eden AI's documentation does not state that the response contains the cost, so it is calculated from token counts and marked as an estimate unless the response reports it.
+
+The default model is chosen by the comparison in task group 5, from the inexpensive models offered in the EU. The setting accepts any model that supports JSON output.
+
+Results are validated locally even with a schema, because both providers document that strict compliance varies.
+
+### PDF with Typst
+
+The Typst Python package creates the PDF from the worksheet JSON and one template. In a trial, a six-page sample with formulas took about 0.1 seconds. LaTeX needs a multi-gigabyte installation, and HTML-to-PDF needs a browser engine and has weaker formula support.
+
+The trial also showed that generated text must not be evaluated as Typst markup: a solution consisting of "=" disappeared because it was read as a heading. Text is therefore passed as strings. Only segments between dollar signs are evaluated, in math mode, after a check against a list of allowed symbols and functions. Anything that fails the check is printed literally.
+
+### Checking solutions
+
+Models make arithmetic mistakes. Simple calculations with one numeric answer are recomputed locally with exact fractions, and mismatches are highlighted. All other solutions stay marked as unchecked until the teacher confirms them. A second model call as a checker was rejected because it doubles the cost and is not reliable.
+
+## Risks / Trade-offs
+
+- [A PDF layout breaks the importer] → Self-checks, visible unconfirmed entries, and manual correction.
+- [Cheap models write weak German or wrong solutions] → Compare models on fixed sample requests before setting a default, recompute simple results, and require confirmation.
+- [Teachers mark publisher material as their own] → The safe mark is the default and the import explains the rule. The app cannot verify the claim.
+- [macOS blocks a downloaded start script] → The installation guide shows how to allow it. A signed app needs a paid Apple developer account.
+- [Mac-only parts cannot be tested in a Linux environment] → CI runs the test suite and a start-up check on a macOS runner.

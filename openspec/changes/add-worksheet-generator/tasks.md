@@ -1,0 +1,50 @@
+# Tasks
+
+## 1. Foundation
+
+- [ ] 1.1 Create the Python project with uv, a FastAPI server bound to `127.0.0.1`, and an empty German start page; verify that a test receives the page
+- [ ] 1.2 Add the start token and the `Host` and `Origin` checks; verify with tests that foreign origins and missing tokens are refused
+- [ ] 1.3 Add data folder handling for `~/Unterricht` with a configurable path; verify with tests that existing files are never overwritten
+- [ ] 1.4 Add GitHub Actions running lint and tests on macOS and Linux; verify that both jobs pass
+
+## 2. Worksheet model and PDF
+
+- [ ] 2.1 Define the worksheet JSON schema with task types, shared text, level versions and solutions; verify with tests for valid and invalid samples
+- [ ] 2.2 Build the Typst template for pupil and solution PDFs; verify by rendering G, M and E samples and checking that pupil PDFs contain no solutions
+- [ ] 2.3 Print text literally and allow only checked formulas; verify with tests for "=", "#", file-reading attempts and broken formulas
+- [ ] 2.4 Add options for font size and level display; verify that the neutral option leaves no level letter in the PDF text
+
+## 3. Curriculum library
+
+- [ ] 3.1 Bring the existing converter into the project and read existing Markdown curricula; verify against a stored sample
+- [ ] 3.2 Support the mathematics V2 and one V3.0 PDF; verify at least ten standards of each word for word against the PDF
+- [ ] 3.3 Add the import report, unconfirmed entries, correction and version labels; verify with a deliberately damaged sample
+- [ ] 3.4 Build the page for filtering, searching and selecting standards; verify with a browser test
+
+## 4. Exercise library
+
+- [ ] 4.1 Extract text from PDF, DOCX, Markdown and text files and detect scans; verify with one sample per type
+- [ ] 4.2 Split files into selectable parts; verify that an eight-task sample yields eight parts
+- [ ] 4.3 Add rights marks, with publisher material as the default, and tags; verify that publisher text can never enter a request
+- [ ] 4.4 Build the library page; verify importing, marking and filtering with a browser test
+
+## 5. Model access and generation
+
+- [ ] 5.1 Build the client with Eden AI and OpenRouter presets; verify request contents against a local fake server
+- [ ] 5.2 Store keys in the macOS keychain; verify that keys never appear in files, logs or responses
+- [ ] 5.3 Build the compact request and its preview; verify that the preview equals the request and the sample stays under 2,500 input tokens
+- [ ] 5.4 Validate results and retry at most once; verify with malformed and incomplete answers
+- [ ] 5.5 Add the cost estimate, cost log, monthly limit and local cache; verify with tests for a reached limit and a repeated request
+- [ ] 5.6 Recompute simple calculations with exact fractions; verify that wrong sample solutions are highlighted
+- [ ] 5.7 Compare three inexpensive models on ten fixed requests with a real key; record cost, errors and the chosen default in `docs/models.md`
+
+## 6. Teacher workflow
+
+- [ ] 6.1 Build the page for selecting, instructing, previewing and generating; verify with a browser test against the fake server
+- [ ] 6.2 Add editing, single-task regeneration and solution confirmation; verify that hand edits to other tasks remain
+- [ ] 6.3 Save, reopen and export worksheets offline; verify with the network disabled
+- [ ] 6.4 Add `Start.command` and a German installation guide with screenshots; verify start-up on the macOS runner
+
+## 7. Integration check
+
+- [ ] 7.1 Run the whole workflow with a real curriculum PDF, a real exercise and a real key; verify the PDFs and compare actual cost with the estimate
