@@ -9,6 +9,7 @@ import httpx
 from pydantic import ValidationError
 
 from .modelle import NIVEAUS, Anbieter, Aufgabe, Bezug, Fehler, Niveau
+from .texte import txt
 
 ANBIETER: dict[str, tuple[str, str]] = {
     "eden": ("Eden AI", "https://api.eu.edenai.run/v3"),
@@ -133,9 +134,9 @@ class Zugang:
         try:
             r = self._http.get(f"{self._basis}/models", timeout=30)
         except httpx.HTTPError as e:
-            raise Fehler(f"{self.name} ist nicht erreichbar. Bitte die Internetverbindung prüfen.") from e
+            raise Fehler(txt("{name} ist nicht erreichbar. Bitte die Internetverbindung prüfen.", name=self.name)) from e
         if r.status_code != 200:
-            raise Fehler(f"{self.name} liefert keine Modellliste (Fehler {r.status_code}).")
+            raise Fehler(txt("{name} liefert keine Modellliste (Fehler {status}).", name=self.name, status=r.status_code))
         lies = _aus_eden if self.anbieter == "eden" else _aus_openrouter
         return sorted((m for d in r.json()["data"] if (m := lies(d)) and m.preis_ein >= 0 and m.preis_aus > 0), key=lambda m: m.preis_aus)
 
@@ -155,7 +156,7 @@ class Zugang:
         try:
             r = self._http.post(f"{self._basis}/chat/completions", json=koerper, headers={"Authorization": f"Bearer {self._schluessel}"})
         except httpx.HTTPError as e:
-            raise Fehler(f"{self.name} ist nicht erreichbar. Bitte die Internetverbindung prüfen.") from e
+            raise Fehler(txt("{name} ist nicht erreichbar. Bitte die Internetverbindung prüfen.", name=self.name)) from e
         if r.status_code != 200:
             raise Fehler(self._fehlertext(r.status_code, modell.id))
         d = r.json()
@@ -168,13 +169,13 @@ class Zugang:
 
     def _fehlertext(self, status: int, modell: str) -> str:
         return {
-            401: f"{self.name} hat den Schlüssel nicht angenommen.",
-            402: f"Das Guthaben bei {self.name} reicht nicht aus.",
-            403: f"{self.name} hat den Schlüssel nicht angenommen.",
-            404: f"{self.name} kann „{modell}“ mit den Datenschutzvorgaben nicht anbieten. Bitte ein anderes Modell wählen.",
-            429: f"{self.name} ist gerade überlastet. Bitte in einer Minute noch einmal versuchen.",
-            451: f"Das Modell „{modell}“ ist in der EU nicht verfügbar. Bitte ein anderes Modell wählen.",
-        }.get(status, f"{self.name} meldet einen Fehler ({status}). Bitte später noch einmal versuchen.")
+            401: txt("{name} hat den Schlüssel nicht angenommen.", name=self.name),
+            402: txt("Das Guthaben bei {name} reicht nicht aus.", name=self.name),
+            403: txt("{name} hat den Schlüssel nicht angenommen.", name=self.name),
+            404: txt("{name} kann „{modell}“ mit den Datenschutzvorgaben nicht anbieten. Bitte ein anderes Modell wählen.", name=self.name, modell=modell),
+            429: txt("{name} ist gerade überlastet. Bitte in einer Minute noch einmal versuchen.", name=self.name),
+            451: txt("Das Modell „{modell}“ ist in der EU nicht verfügbar. Bitte ein anderes Modell wählen.", modell=modell),
+        }.get(status, txt("{name} meldet einen Fehler ({status}). Bitte später noch einmal versuchen.", name=self.name, status=status))
 
 
 def _kleinste(stufen: Any) -> str | None:

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 from .einstellungen import schreibe_json
 from .modelle import NIVEAUS, Bereich, Bezug, Bildungsplan, Fehler, Meldung, Niveau, Standard
 from .suche import rangfolge
+from .texte import txt
 
 BASIS = "https://www.bildungsplaene-bw.de"
 LISTE = BASIS + "/,Lde/BP2016BW_ALLG_SEK1"
@@ -143,16 +144,16 @@ def pruefe(bereiche: list[Bereich]) -> list[Meldung]:
     """Lückenlose Nummern, kein Standard ohne Text. Unklare Standards werden als unsicher markiert."""
     aus = []
     for b in bereiche:
-        ort = f"{b.nr} {b.titel} (Klasse {b.stufe})"
+        ort = txt("{nr} {titel} (Klasse {stufe})", nr=b.nr, titel=b.titel, stufe=b.stufe)
         if not b.standards:
-            aus.append(Meldung(ort=ort, text="Dieser Abschnitt enthält keine einzelnen Standards.", url=b.url))
+            aus.append(Meldung(ort=ort, text=txt("Dieser Abschnitt enthält keine einzelnen Standards."), url=b.url))
         for i, s in enumerate(b.standards, 1):
             if s.nr != str(i):
-                aus.append(Meldung(ort=ort, text=f"Auf Platz {i} steht Standard ({s.nr or '?'}). Möglicherweise fehlt etwas.", url=b.url))
+                aus.append(Meldung(ort=ort, text=txt("Auf Platz {i} steht Standard ({nummer}). Möglicherweise fehlt etwas.", i=i, nummer=s.nr or '?'), url=b.url))
             if not s.nr or not s.texte:
                 s.unsicher = True
             if s.unsicher:
-                aus.append(Meldung(ort=ort, text=f"Standard ({s.nr or '?'}) ließ sich nicht vollständig lesen und wird nicht verwendet.", url=b.url))
+                aus.append(Meldung(ort=ort, text=txt("Standard ({nummer}) ließ sich nicht vollständig lesen und wird nicht verwendet.", nummer=s.nr or '?'), url=b.url))
     return aus
 
 
@@ -165,7 +166,7 @@ def netz() -> Laden:
             r = http.get(url)
             r.raise_for_status()
         except httpx.HTTPError as e:
-            raise Fehler("bildungsplaene-bw.de ist nicht erreichbar.") from e
+            raise Fehler(txt("bildungsplaene-bw.de ist nicht erreichbar.")) from e
         return r.text
 
     return laden
@@ -173,7 +174,7 @@ def netz() -> Laden:
 
 def importiere(fach: FachEintrag, laden: Laden, pause: float = 0.3) -> Bildungsplan:
     if not fach.lesbar:
-        raise Fehler(f"{fach.fach} ({fach.version}) gibt es nur als PDF. Diese Fassung kann noch nicht eingelesen werden.")
+        raise Fehler(txt("{fach} ({version}) gibt es nur als PDF. Diese Fassung kann noch nicht eingelesen werden.", fach=fach.fach, version=fach.version))
     start = laden(fach.url)
     if fach.version in ("V1", "V2"):
         bereiche = []
@@ -185,7 +186,7 @@ def importiere(fach: FachEintrag, laden: Laden, pause: float = 0.3) -> Bildungsp
     meldungen = pruefe(bereiche)
     bereiche = [b for b in bereiche if b.standards]
     if not bereiche:
-        raise Fehler(f"Auf der Seite zu {fach.fach} ({fach.version}) wurden keine Standards gefunden. Vielleicht wurde sie umgebaut.")
+        raise Fehler(txt("Auf der Seite zu {fach} ({version}) wurden keine Standards gefunden. Vielleicht wurde sie umgebaut.", fach=fach.fach, version=fach.version))
     return Bildungsplan(id=fach.id, code=fach.code, fach=fach.fach, version=fach.version, quelle=fach.url,
                         importiert=datetime.now(UTC).isoformat(), bereiche=bereiche, meldungen=meldungen)
 
@@ -206,7 +207,7 @@ def lade(unterricht: Path) -> list[Bildungsplan]:
         try:
             aus.append(Bildungsplan.model_validate_json(d.read_text("utf-8")))
         except ValidationError as e:
-            raise Fehler(f"{d} ist kein lesbarer Bildungsplan. Bitte neu laden.") from e
+            raise Fehler(txt("{d} ist kein lesbarer Bildungsplan. Bitte neu laden.", d=d)) from e
     return aus
 
 
@@ -214,9 +215,9 @@ def waehle_plan(plaene: list[Bildungsplan], fach: str) -> Bildungsplan:
     f = fach.strip().lower()
     treffer = [p for p in plaene if f in (p.id.lower(), p.code.lower(), p.fach.lower())]
     if not treffer:
-        raise Fehler(f"Für „{fach}“ ist kein Bildungsplan geladen. Mit „uebung plan faecher“ siehst du die Kürzel, mit „uebung plan laden KÜRZEL“ lädst du einen.")
+        raise Fehler(txt("Für „{fach}“ ist kein Bildungsplan geladen. Mit „uebung plan faecher“ siehst du die Kürzel, mit „uebung plan laden KÜRZEL“ lädst du einen.", fach=fach))
     if len(treffer) > 1:
-        raise Fehler(f"Für „{fach}“ sind mehrere Fassungen geladen: {', '.join(p.id for p in treffer)}. Bitte eine davon als --fach angeben.")
+        raise Fehler(txt("Für „{fach}“ sind mehrere Fassungen geladen: {fassungen}. Bitte eine davon als --fach angeben.", fach=fach, fassungen=', '.join(p.id for p in treffer)))
     return treffer[0]
 
 
@@ -239,12 +240,12 @@ def nenne_standards(plan: Bildungsplan, nummern: list[str], niveaus: list[Niveau
         m = re.fullmatch(r"\s*([\d.]+?)\s*\((\d+)\)\s*", nummer)
         s = next(((b, s) for b in plan.bereiche for s in b.standards if m and b.nr == m[1] and s.nr == m[2]), None)
         if s is None:
-            raise Fehler(f"Den Standard „{nummer}“ gibt es in {plan.fach} ({plan.version}) nicht. Schreibweise: 3.1.1 (16)")
+            raise Fehler(txt("Den Standard „{nummer}“ gibt es in {fach} ({version}) nicht. Schreibweise: 3.1.1 (16)", nummer=nummer, fach=plan.fach, version=plan.version))
         if s[1].unsicher:
-            raise Fehler(f"Der Standard „{nummer}“ ließ sich nicht sicher lesen und kann nicht verwendet werden.")
+            raise Fehler(txt("Der Standard „{nummer}“ ließ sich nicht sicher lesen und kann nicht verwendet werden.", nummer=nummer))
         b = _bezug(*s, niveaus)
         if not b.texte:
-            raise Fehler(f"Für „{nummer}“ gibt es auf {', '.join(niveaus)} keinen Standard.")
+            raise Fehler(txt("Für „{nummer}“ gibt es auf {niveaus} keinen Standard.", nummer=nummer, niveaus=', '.join(niveaus)))
         aus.append(b)
     return aus
 

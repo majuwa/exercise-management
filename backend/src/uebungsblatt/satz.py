@@ -12,6 +12,7 @@ import typst
 from .formeln import latex_nach_typst
 from .modelle import Blatt, Fehler, Niveau
 from .rechnen import nachrechnen
+from .texte import txt
 
 EINGEBAUT = "standard"
 HAUPTDATEI = "layout.typ"
@@ -51,7 +52,7 @@ def daten(b: Blatt, niveaus: list[Niveau], loesungen: bool) -> dict:
 
 
 def falsche_ergebnisse(b: Blatt) -> list[str]:
-    return [f"Aufgabe {i}, Niveau {n}, {chr(96 + k)})" for i, a in enumerate(b.aufgaben, 1) for n, t in a.niveaus.items()
+    return [txt("Aufgabe {nummer}, Niveau {niveau}, {teil})", nummer=i, niveau=n, teil=chr(96 + k)) for i, a in enumerate(b.aufgaben, 1) for n, t in a.niveaus.items()
             for k, item in enumerate(t.items, 1) if nachrechnen(item.f, item.l) is False]
 
 
@@ -65,7 +66,7 @@ def layouts(unterricht: Path) -> list[str]:
 
 def _pruefe_name(name: str) -> None:
     if not re.fullmatch(r"[\w-]+", name):
-        raise Fehler("Ein Layoutname darf nur Buchstaben, Ziffern, _ und - enthalten.")
+        raise Fehler(txt("Ein Layoutname darf nur Buchstaben, Ziffern, _ und - enthalten."))
 
 
 def neues_layout(unterricht: Path, name: str) -> Path:
@@ -73,7 +74,7 @@ def neues_layout(unterricht: Path, name: str) -> Path:
     _pruefe_name(name)
     ziel = layoutordner(unterricht) / name
     if name == EINGEBAUT or ziel.exists():
-        raise Fehler(f"Das Layout „{name}“ gibt es schon.")
+        raise Fehler(txt("Das Layout „{name}“ gibt es schon.", name=name))
     with as_file(files("uebungsblatt") / "layouts" / EINGEBAUT) as quelle:
         shutil.copytree(quelle, ziel)
     return ziel
@@ -82,7 +83,7 @@ def neues_layout(unterricht: Path, name: str) -> Path:
 def _uebersetze(b: Blatt, unterricht: Path, layout: str, auftraege: list[tuple[list[Niveau], bool]], **optionen) -> list:
     _pruefe_name(layout)
     if layout not in layouts(unterricht):
-        raise Fehler(f"Das Layout „{layout}“ gibt es nicht. Vorhanden: {', '.join(layouts(unterricht))}")
+        raise Fehler(txt("Das Layout „{layout}“ gibt es nicht. Vorhanden: {vorhanden}", layout=layout, vorhanden=', '.join(layouts(unterricht))))
     quelle = files("uebungsblatt") / "layouts" / EINGEBAUT if layout == EINGEBAUT else layoutordner(unterricht) / layout
     aus = []
     with as_file(quelle) as q, tempfile.TemporaryDirectory(prefix="uebungsblatt-") as tmp:
@@ -93,7 +94,7 @@ def _uebersetze(b: Blatt, unterricht: Path, layout: str, auftraege: list[tuple[l
             try:
                 aus.append(typst.compile(wurzel / HAUPTDATEI, root=wurzel, **optionen))
             except typst.TypstError as e:
-                raise Fehler(f"Das Layout „{layout}“ enthält einen Fehler: {e}") from e
+                raise Fehler(txt("Das Layout „{layout}“ enthält einen Fehler: {e}", layout=layout, e=e)) from e
     return aus
 
 

@@ -13,6 +13,7 @@ from lxml import etree
 
 from .formeln import M, omml_nach_latex
 from .modelle import Fehler
+from .texte import txt
 
 FORMATE = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".md", ".txt"}
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -33,10 +34,10 @@ def lies_text(pfad: Path) -> str:
     elif ext in (".md", ".txt"):
         text = pfad.read_text("utf-8", errors="replace")
     else:
-        raise Fehler(f"Das Format {ext or '(ohne Endung)'} kann nicht gelesen werden.")
+        raise Fehler(txt("Das Format {endung} kann nicht gelesen werden.", endung=ext or txt("(ohne Endung)")))
     text = saeubere(text)
     if len(re.sub(r"\W", "", text)) < 10:
-        raise Fehler("Kein lesbarer Text gefunden." + (" Wahrscheinlich ist es ein Scan; Scans werden noch nicht unterstützt." if ext == ".pdf" else ""))
+        raise Fehler(txt("Kein lesbarer Text gefunden.") + (txt(" Wahrscheinlich ist es ein Scan; Scans werden noch nicht unterstützt.") if ext == ".pdf" else ""))
     return text
 
 
@@ -81,11 +82,11 @@ def _pdf(pfad: Path) -> str:
         with pdfplumber.open(pfad) as pdf:
             seiten = [_seite(s) for s in pdf.pages]
     except PDFPasswordIncorrect:
-        raise Fehler("Diese PDF ist mit einem Kennwort geschützt.") from None
+        raise Fehler(txt("Diese PDF ist mit einem Kennwort geschützt.")) from None
     except Exception as e:
         if isinstance(e.__cause__ or (e.args[0] if e.args else None), PDFPasswordIncorrect):
-            raise Fehler("Diese PDF ist mit einem Kennwort geschützt.") from None
-        raise Fehler("Diese PDF lässt sich nicht öffnen.") from e
+            raise Fehler(txt("Diese PDF ist mit einem Kennwort geschützt.")) from None
+        raise Fehler(txt("Diese PDF lässt sich nicht öffnen.")) from e
     return "\n".join(_ohne_kopf_und_fuss(seiten))
 
 
@@ -186,7 +187,7 @@ def _docx(pfad: Path) -> str:
             nummern = _Nummern(_xml(z.read("word/numbering.xml")) if "word/numbering.xml" in namen else None,
                                _xml(z.read("word/styles.xml")) if "word/styles.xml" in namen else None)
     except (zipfile.BadZipFile, KeyError, etree.XMLSyntaxError) as e:
-        raise Fehler("Diese Word-Datei lässt sich nicht öffnen. Vielleicht ist sie beschädigt oder mit einem Kennwort geschützt.") from e
+        raise Fehler(txt("Diese Word-Datei lässt sich nicht öffnen. Vielleicht ist sie beschädigt oder mit einem Kennwort geschützt.")) from e
 
     zeilen: list[str] = []
 
@@ -305,7 +306,7 @@ def _pptx(pfad: Path) -> str:
     try:
         folien = Presentation(str(pfad)).slides
     except Exception as e:
-        raise Fehler("Diese PowerPoint-Datei lässt sich nicht öffnen. Vielleicht ist sie beschädigt oder mit einem Kennwort geschützt.") from e
+        raise Fehler(txt("Diese PowerPoint-Datei lässt sich nicht öffnen. Vielleicht ist sie beschädigt oder mit einem Kennwort geschützt.")) from e
 
     def formen(gruppe):
         # Von oben nach unten lesen; Formen auf fast gleicher Höhe von links nach rechts.
@@ -371,11 +372,11 @@ def _altes_format(pfad: Path) -> str:
         elif neu == ".docx" and sys.platform == "darwin":
             befehl = ["/usr/bin/textutil", "-convert", "docx", "-output", str(ziel), str(pfad.resolve())]
         else:
-            raise Fehler(f"Für alte {pfad.suffix.lower()}-Dateien muss LibreOffice installiert sein (kostenlos, libreoffice.org). Oder speichere die Datei als {neu}.")
+            raise Fehler(txt("Für alte {endung}-Dateien muss LibreOffice installiert sein (kostenlos, libreoffice.org). Oder speichere die Datei als {neu}.", endung=pfad.suffix.lower(), neu=neu))
         try:
             subprocess.run(befehl, check=True, capture_output=True, timeout=120)
         except (subprocess.SubprocessError, OSError) as e:
-            raise Fehler(f"Diese alte Datei ließ sich nicht umwandeln. Speichere sie als {neu}.") from e
+            raise Fehler(txt("Diese alte Datei ließ sich nicht umwandeln. Speichere sie als {neu}.", neu=neu)) from e
         if not ziel.exists():
-            raise Fehler(f"Diese alte Datei ließ sich nicht umwandeln. Speichere sie als {neu}.")
+            raise Fehler(txt("Diese alte Datei ließ sich nicht umwandeln. Speichere sie als {neu}.", neu=neu))
         return _docx(ziel) if neu == ".docx" else _pptx(ziel)

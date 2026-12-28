@@ -6,6 +6,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .modelle import NIVEAUS, Fehler, Herkunft, Niveau
+from .texte import txt
 
 NAME = "uebung.toml"
 
@@ -65,7 +66,7 @@ class Auftrag(BaseModel):
 
 def lies_niveaus(text: str) -> list[Niveau]:
     if not text or set(text.upper()) - set(NIVEAUS):
-        raise ValueError("Als Niveau gehen G, M und E, zum Beispiel GM.")
+        raise ValueError(txt("Als Niveau gehen G, M und E, zum Beispiel GM."))
     return [n for n in NIVEAUS if n in text.upper()]
 
 
@@ -73,12 +74,12 @@ def lies(datei: Path) -> Auftrag:
     try:
         return Auftrag.model_validate(tomllib.loads(datei.read_text("utf-8-sig")))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
-        raise Fehler(f"{datei} ist nicht lesbar: {e}") from e
+        raise Fehler(txt("{datei} ist nicht lesbar: {e}", datei=datei, e=e)) from e
     except ValidationError as e:
         f = e.errors()[0]
         ort = " > ".join(str(x + 1) if isinstance(x, int) else x for x in f["loc"])
-        text = "Diese Angabe gibt es nicht." if f["type"] == "extra_forbidden" else "Diese Angabe fehlt." if f["type"] == "missing" else f["msg"].removeprefix("Value error, ")
-        raise Fehler(f"{datei} ist fehlerhaft bei „{ort}“: {text}") from e
+        text = txt("Diese Angabe gibt es nicht.") if f["type"] == "extra_forbidden" else txt("Diese Angabe fehlt.") if f["type"] == "missing" else f["msg"].removeprefix("Value error, ")
+        raise Fehler(txt("{datei} ist fehlerhaft bei „{ort}“: {text}", datei=datei, ort=ort, text=text)) from e
 
 
 class Angaben:

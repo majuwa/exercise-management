@@ -6,6 +6,7 @@ from . import bildungsplan, erzeugen, satz
 from . import einstellungen as ein
 from .ki import Zugang
 from .modelle import Bildungsplan, Blatt, Fehler
+from .texte import txt
 
 
 def zugang(e: ein.Einstellungen, mit_schluessel: bool = True) -> Zugang:
@@ -16,7 +17,7 @@ def zugang(e: ein.Einstellungen, mit_schluessel: bool = True) -> Zugang:
 def pruefe_layout(e: ein.Einstellungen, layout: str) -> None:
     vorhanden = satz.layouts(e.pfad)
     if layout not in vorhanden:
-        raise Fehler(f"Das Layout „{layout}“ gibt es nicht. Vorhanden: {', '.join(vorhanden)}")
+        raise Fehler(txt("Das Layout „{layout}“ gibt es nicht. Vorhanden: {vorhanden}", layout=layout, vorhanden=', '.join(vorhanden)))
 
 
 def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False) -> tuple[erzeugen.Ergebnis, Path]:

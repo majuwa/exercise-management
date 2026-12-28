@@ -2,7 +2,7 @@
 
 How the Python version in `backend/` is built and why. For using the app, see the [user guide](user-guide.md) ([German](handbuch.md)). Keep both languages in step when you change one.
 
-Code, comments and user messages are in German, because the users and the curriculum are. The [glossary](#glossary) translates the names you meet most. The Electron app in `src/` is paused and not covered here.
+Code and comments are in German, because the users and the curriculum are. The app shows its texts in German or English. The [glossary](#glossary) translates the names you meet most. The Electron app in `src/` is paused and not covered here.
 
 ## Contents
 
@@ -92,7 +92,8 @@ Two rules are tested in `tests/test_aufbau.py`: nothing below the interfaces imp
 | `formeln.py` | Word formulas to LaTeX, LaTeX to Typst |
 | `rechnen.py` | Recalculate simple terms |
 | `einstellungen.py` | Settings, keys, cost log |
-| `modelle.py`, `texte.py` | Shared data formats, shared wording |
+| `modelle.py` | Shared data formats |
+| `texte.py`, `sprachen/` | Translation and shared wording |
 
 This is not a strict onion architecture. `erzeugen.py` uses the database, files and the AI provider directly, without interfaces in between. With one implementation of each, interfaces would only add code. If a second collection or a provider with a different API arrives, that is the moment to add one there.
 
@@ -151,7 +152,7 @@ Keep these when you change something:
 - Text from files or the model reaches Typst only as data in `daten.json`. Formulas pass through `latex_nach_typst`, which rejects everything it does not know, because its result is evaluated.
 - The window is a local web page. It listens on `127.0.0.1` only, refuses other host names and opens only with a random key created at each start.
 - Eden AI is called at its EU address, and only models with an EU region are offered. OpenRouter requests carry `data_collection: deny`.
-- Expected problems raise `Fehler` with one German sentence for the teacher. Anything else is a bug and may crash.
+- Expected problems raise `Fehler` with one sentence for the teacher. Anything else is a bug and may crash.
 
 ## Common changes
 
@@ -171,6 +172,10 @@ The settings window, `uebung einstellen` and `UEBUNGSBLATT_<NAME>_KEY` then work
 
 **Add a field to a worksheet.** Extend `modelle.py` with a default so that old `blatt.json` files still load. If the model should fill it, add it to `schema` and `REGELN`. Pass it on in `daten` in `satz.py` and use it in `layout.typ`. Custom layouts are copies and need the change too. The cache does not notice changes to `schema` or `REGELN`, so test with `uebung neu … --frisch` or delete `speicher/`.
 
+**Add or change a text on screen.** Wrap it in `txt("…")` from `texte.py`, with values as named arguments: `txt("{zahl} Dateien", zahl=n)`. The German text is the key, so add the same key with the English text to `sprachen/en.json`. A test fails if a translation is missing, unused or has other placeholders. Worksheets, the request to the model, the commands and their `--help` stay German.
+
+**Add a language.** Add it to `SPRACHEN` in `texte.py`, to `sprache` in `einstellungen.py` and `cli.py` and to the page language in `gui.py`, and copy `en.json`. Extend `test_sprache.py` to check the new file.
+
 **Add an action to both interfaces.** Put it in `dienst.py` and call it from `gui.py` and `cli.py`. In the window, run slow work through `run.io_bound`, or the window freezes. Start it with `self.arbeite`, which shows progress and turns `Fehler` into a message. In `cli.py`, `@meldet` below `@app.command()` does the latter.
 
 New features and changed behaviour are planned with OpenSpec first, fixes are not. See the [README](../README.md).
@@ -183,6 +188,7 @@ New features and changed behaviour are planned with OpenSpec first, fixes are no
 | `test_kern.py` | Search, curriculum, recalculation, requests, layouts |
 | `test_ablauf.py` | Whole path through the command line |
 | `test_gui.py` | Whole path through the window by simulated clicks |
+| `test_sprache.py` | Complete translations, switching the language |
 | `test_aufbau.py` | Direction of imports, nothing is paid for a missing layout |
 | `fenster.py` | Opens the real window. Run by hand or by CI on macOS |
 | `demo.py`, `bilder.cjs` | Demo and the screenshots of the manual |
@@ -198,6 +204,7 @@ npm install && npx playwright install chromium     # once, in the main folder
 cd backend
 uv run python tests/demo.py                        # first terminal
 cd backend && node tests/bilder.cjs                # second terminal, from the main folder
+                                                   # restart the demo, then: node tests/bilder.cjs en
 ```
 
 ## Known limits

@@ -1,14 +1,46 @@
-"""Schreibweisen, die Fenster und Kommandozeile gemeinsam nutzen."""
+"""Texte für Menschen: Übersetzung und Schreibweisen, die Fenster und Kommandozeile gemeinsam nutzen.
 
-from .sammlung import Bericht
+Der deutsche Text im Code ist zugleich der Schlüssel für die Übersetzung in sprachen/en.json.
+Arbeitsblätter, Anfragen an die KI und Befehle bleiben immer deutsch.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import cache
+from importlib.resources import files
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .sammlung import Bericht
+
+SPRACHEN = {"de": "Deutsch", "en": "English"}
+_sprache = "de"
+
+
+def setze_sprache(sprache: str) -> None:
+    global _sprache
+    _sprache = sprache
+
+
+@cache
+def _tabelle(sprache: str) -> dict[str, str]:
+    return {} if sprache == "de" else json.loads((files("uebungsblatt") / "sprachen" / f"{sprache}.json").read_text("utf-8"))
+
+
+def txt(text: str, /, **werte: object) -> str:
+    """Der Text in der gewählten Sprache. Fehlt eine Übersetzung, bleibt er deutsch."""
+    text = _tabelle(_sprache).get(text, text)
+    return text.format(**werte) if werte else text
 
 
 def geld(x: float) -> str:
-    return f"{x * 100:.2g} US-Cent".replace(".", ",") if x < 1 else f"{x:.2f} $".replace(".", ",")
+    betrag = txt("{cent:.2g} US-Cent", cent=x * 100) if x < 1 else f"{x:.2f} $"
+    return betrag.replace(".", ",") if _sprache == "de" else betrag
 
 
 def lesebericht(b: Bericht) -> list[str]:
-    zeilen = [f"{b.neu} Dateien gelesen, {b.aufgaben} Aufgaben gefunden, {b.unveraendert} Dateien unverändert."]
+    zeilen = [txt("{neu} Dateien gelesen, {aufgaben} Aufgaben gefunden, {unveraendert} Dateien unverändert.", neu=b.neu, aufgaben=b.aufgaben, unveraendert=b.unveraendert)]
     if b.gesperrt:
-        zeilen.append(f"{b.gesperrt} Dateien bleiben Verlagsmaterial, weil es so in uebung.toml steht.")
+        zeilen.append(txt("{zahl} Dateien bleiben Verlagsmaterial, weil es so in uebung.toml steht.", zahl=b.gesperrt))
     return zeilen

@@ -4,11 +4,13 @@ import json
 import os
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 import typer
 from pydantic import BaseModel, ValidationError
 
 from .modelle import Anbieter, Fehler
+from .texte import txt
 
 
 class Einstellungen(BaseModel):
@@ -18,6 +20,7 @@ class Einstellungen(BaseModel):
     modell_openrouter: str = "mistralai/mistral-5-flash"
     limit: float = 5.0
     layout: str = "standard"
+    sprache: Literal["de", "en"] = "de"
 
     @property
     def pfad(self) -> Path:
@@ -46,7 +49,7 @@ def lade() -> Einstellungen:
     try:
         return Einstellungen.model_validate_json(pfad.read_text("utf-8"))
     except ValidationError as e:
-        raise Fehler(f"Die Einstellungen in {pfad} sind fehlerhaft: {e.errors()[0]['msg']}") from e
+        raise Fehler(txt("Die Einstellungen in {pfad} sind fehlerhaft: {grund}", pfad=pfad, grund=e.errors()[0]['msg'])) from e
 
 
 def speichere(e: Einstellungen) -> None:
@@ -64,7 +67,7 @@ def schluessel(anbieter: Anbieter) -> str:
     except KeyringError:
         wert = None
     if not wert:
-        raise Fehler(f"Es ist kein Schlüssel hinterlegt. Bitte unter Einstellungen eintragen oder im Terminal: uebung schluessel {anbieter}")
+        raise Fehler(txt("Es ist kein Schlüssel hinterlegt. Bitte unter Einstellungen eintragen oder im Terminal: uebung schluessel {anbieter}", anbieter=anbieter))
     return wert
 
 
@@ -75,7 +78,7 @@ def speichere_schluessel(anbieter: Anbieter, wert: str) -> None:
     try:
         keyring.set_password("uebungsblatt", anbieter, wert.strip())
     except KeyringError as e:
-        raise Fehler(f"Auf diesem Computer gibt es keinen Schlüsselbund. Setze stattdessen die Umgebungsvariable UEBUNGSBLATT_{anbieter.upper()}_KEY.") from e
+        raise Fehler(txt("Auf diesem Computer gibt es keinen Schlüsselbund. Setze stattdessen die Umgebungsvariable UEBUNGSBLATT_{anbieter}_KEY.", anbieter=anbieter.upper())) from e
 
 
 # --- Kosten ---

@@ -10,6 +10,7 @@ from .auftrag import Angaben
 from .einlesen import FORMATE, lies_text, teile
 from .modelle import Fehler, Herkunft
 from .suche import rangfolge
+from .texte import txt
 
 _SCHEMA = """
 create table if not exists datei (
@@ -123,7 +124,7 @@ def _dateien(pfade: list[Path]):
     for p in pfade:
         p = p.expanduser().resolve()
         if not p.exists():
-            raise Fehler(f"{p} gibt es nicht.")
+            raise Fehler(txt("{p} gibt es nicht.", p=p))
         for d in sorted(p.rglob("*")) if p.is_dir() else [p]:
             # Word legt beim Bearbeiten versteckte Begleitdateien an (~$…).
             if d.is_file() and d not in gesehen and not d.name.startswith(("~$", ".")) and (d == p or d.suffix.lower() in FORMATE):

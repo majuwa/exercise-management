@@ -29,6 +29,7 @@
 - [x] 5.1 Build the window with all steps from folder to PDF; verify with simulated clicks
 - [x] 5.2 Open the real window on a Mac; verify on the macOS runner
 - [x] 5.3 Move the steps shared by window and command line into `dienst.py`; verify the import direction with a test
+- [x] 5.4 Offer the app in German and English; verify that no translation is missing and that the window switches
 
 ## 6. Later
 

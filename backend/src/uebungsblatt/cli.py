@@ -1,8 +1,9 @@
 """Kommandozeile. Enthält nur Ein- und Ausgabe; die Abläufe stehen in dienst.py."""
 
+import contextlib
 import functools
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import typer
 from pydantic import ValidationError
@@ -10,9 +11,17 @@ from pydantic import ValidationError
 from . import auftrag, bildungsplan, dienst, erzeugen, satz
 from . import einstellungen as ein
 from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Herkunft
-from .texte import geld, lesebericht
+from .texte import geld, lesebericht, setze_sprache, txt
 
 app = typer.Typer(help="Neue Arbeitsblätter aus eigenen Arbeitsblättern und dem Bildungsplan.", no_args_is_help=True, pretty_exceptions_enable=False, add_completion=False)
+@app.callback()
+def vorab() -> None:
+    """Neue Arbeitsblätter aus eigenen Arbeitsblättern und dem Bildungsplan."""
+    # Bei fehlerhaften Einstellungen bleibt es bei Deutsch; der Befehl selbst meldet den Fehler.
+    with contextlib.suppress(Fehler):
+        setze_sprache(ein.lade().sprache)
+
+
 plan_app = typer.Typer(help="Bildungspläne laden und durchsuchen.", no_args_is_help=True)
 layout_app = typer.Typer(help="Eigene Layouts für die PDFs.", no_args_is_help=True)
 app.add_typer(plan_app, name="plan")
@@ -54,7 +63,7 @@ def _zeige_bericht(b) -> None:
     for pfad, text in b.fehler:
         typer.secho(f"  {pfad.name}: {text}", fg="yellow")
     if b.neu and b.ohne_herkunft:
-        typer.echo("Ohne --herkunft gelten neue Dateien als Verlagsmaterial und werden nie an die KI gesendet.\nFür eigenes Material „--herkunft eigen“ angeben oder herkunft in uebung.toml eintragen.")
+        typer.echo(txt("Ohne --herkunft gelten neue Dateien als Verlagsmaterial und werden nie an die KI gesendet.\nFür eigenes Material „--herkunft eigen“ angeben oder herkunft in uebung.toml eintragen."))
 
 
 @app.command()
@@ -65,20 +74,20 @@ def sammlung(suche: Annotated[str, typer.Argument(help="Suchbegriff; leer zeigt 
     s = erzeugen.sammlung(ein.lade())
     treffer = s.suche(suche, fach, klasse) if suche else s.alle(fach, klasse)
     if not treffer:
-        typer.echo("Nichts gefunden.")
+        typer.echo(txt("Nichts gefunden."))
     for t in treffer[:30]:
         typer.echo(f"{t.id:>5}  {t.titel}  [{t.pfad.name}, {t.herkunft}]")
         if alles:
             typer.echo("       " + t.text.replace("\n", "\n       ") + "\n")
     if len(treffer) > 30:
-        typer.echo(f"… und {len(treffer) - 30} weitere")
+        typer.echo(txt("… und {zahl} weitere", zahl=len(treffer) - 30))
 
 
 @app.command()
 @meldet
 def entfernen(pfad: Path):
     """Datei oder Ordner aus der Sammlung nehmen. Die Dateien selbst bleiben."""
-    typer.echo(f"{erzeugen.sammlung(ein.lade()).entfernen(pfad)} Dateien aus der Sammlung entfernt.")
+    typer.echo(txt("{zahl} Dateien aus der Sammlung entfernt.", zahl=erzeugen.sammlung(ein.lade()).entfernen(pfad)))
 
 
 @app.command()
@@ -117,31 +126,31 @@ def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int]
     v = erzeugen.plane(e, zugang, a.wunsch, fach=a.fach or "", klasse=a.klasse or "", niveaus=auftrag.lies_niveaus(a.niveau), anzahl=a.anzahl,
                       vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None)
 
-    typer.secho("Standards", bold=True)
+    typer.secho(txt("Standards"), bold=True)
     for s in v.inhalt.standards:
         typer.echo(f"  {s.bezug}  {next(iter(s.texte.values()))}")
     if not v.inhalt.standards:
-        typer.echo("  keine gefunden. Mit --standard kannst du einen nennen, mit „uebung plan laden“ einen Plan laden.")
-    typer.secho("Vorlagen", bold=True)
+        typer.echo(txt("  keine gefunden. Mit --standard kannst du einen nennen, mit „uebung plan laden“ einen Plan laden."))
+    typer.secho(txt("Vorlagen"), bold=True)
     for t in v.vorlagen:
         typer.echo(f"  {t.id}  {t.titel}  [{t.pfad.name}]")
     if not v.vorlagen:
-        typer.echo("  keine passenden eigenen Aufgaben gefunden")
+        typer.echo(txt("  keine passenden eigenen Aufgaben gefunden"))
     if v.verlag:
-        typer.echo(f"  ({v.verlag} passende Aufgaben sind Verlagsmaterial und wurden ausgelassen)")
-    typer.echo(f"Etwa {geld(v.kosten)}, höchstens {geld(v.kosten_max)} ({v.modell.id} über {zugang.name})")
+        typer.echo(txt("  ({verlag} passende Aufgaben sind Verlagsmaterial und wurden ausgelassen)", verlag=v.verlag))
+    typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id, name=zugang.name))
     if vorschau:
         typer.echo("\n" + v.anfrage)
         return
-    if not ja and not typer.confirm("Senden?", default=True):
-        typer.echo("Nicht gesendet.")
+    if not ja and not typer.confirm(txt("Senden?"), default=True):
+        typer.echo(txt("Nicht gesendet."))
         return
 
     erg, ordner = dienst.erstelle(e, v, zugang, layout, frisch)
-    typer.secho(f"Fertig: {ordner}", fg="green")
-    typer.echo("Aus dem Speicher, ohne neue Kosten. Mit --frisch entsteht ein neues Blatt." if erg.aus_speicher else f"Kosten: {'etwa ' if erg.geschaetzt else ''}{geld(erg.kosten)}")
+    typer.secho(txt("Fertig: {ordner}", ordner=ordner), fg="green")
+    typer.echo(txt("Aus dem Speicher, ohne neue Kosten. Mit --frisch entsteht ein neues Blatt.") if erg.aus_speicher else txt("Kosten: {etwa}{kosten}", etwa=txt("etwa ") if erg.geschaetzt else "", kosten=geld(erg.kosten)))
     if erg.fehlend:
-        typer.secho(f"{erg.fehlend} Aufgaben waren unvollständig und fehlen.", fg="yellow")
+        typer.secho(txt("{fehlend} Aufgaben waren unvollständig und fehlen.", fehlend=erg.fehlend), fg="yellow")
     _pruefhinweis(erg.blatt)
 
 
@@ -158,17 +167,17 @@ def los(
     ordner = ordner.expanduser().resolve()
     datei = ordner / auftrag.NAME
     if not datei.is_file():
-        raise Fehler(f"In {ordner} gibt es keine {auftrag.NAME}. Mit „uebung vorbereiten ORDNER“ legst du eine an.")
+        raise Fehler(txt("In {ordner} gibt es keine {NAME}. Mit „uebung vorbereiten ORDNER“ legst du eine an.", ordner=ordner, NAME=auftrag.NAME))
     a = auftrag.lies(datei)
     if not a.blatt:
-        raise Fehler(f"In {datei} steht kein Abschnitt [[blatt]] mit einem Wunsch.")
+        raise Fehler(txt("In {datei} steht kein Abschnitt [[blatt]] mit einem Wunsch.", datei=datei))
     blaetter = [b.model_copy(update={"fach": b.fach or a.fach, "klasse": b.klasse or a.klasse}) for b in a.blatt]
     if any(not b.fach for b in blaetter):
-        raise Fehler(f"In {datei} fehlt das Fach.")
+        raise Fehler(txt("In {datei} fehlt das Fach.", datei=datei))
     _zeige_bericht(erzeugen.sammlung(e).einlesen([ordner], None, None, None))
     misslungen = 0
     for i, b in enumerate(blaetter, 1):
-        typer.secho(f"\nBlatt {i} von {len(blaetter)}: {b.wunsch}", bold=True, fg="cyan")
+        typer.secho(txt("\nBlatt {i} von {gesamt}: {wunsch}", i=i, gesamt=len(blaetter), wunsch=b.wunsch), bold=True, fg="cyan")
         try:
             _ein_blatt(e, b, None, vorschau, ja, frisch)
         except Fehler as x:
@@ -185,19 +194,19 @@ def vorbereiten(ordner: Annotated[Path, typer.Argument()] = Path(".")):
     """Eine uebung.toml zum Ausfüllen in einen Ordner legen."""
     datei = ordner.expanduser() / auftrag.NAME
     if not datei.parent.is_dir():
-        raise Fehler(f"Den Ordner {datei.parent} gibt es nicht.")
+        raise Fehler(txt("Den Ordner {parent} gibt es nicht.", parent=datei.parent))
     try:
         with datei.open("x", encoding="utf-8") as f:
             f.write(auftrag.VORLAGE)
     except FileExistsError:
-        raise Fehler(f"{datei} gibt es schon.") from None
-    typer.echo(f"Angelegt: {datei}\nDatei ausfüllen, dann: uebung los {ordner}")
+        raise Fehler(txt("{datei} gibt es schon.", datei=datei)) from None
+    typer.echo(txt("Angelegt: {datei}\nDatei ausfüllen, dann: uebung los {ordner}", datei=datei, ordner=ordner))
 
 
 def _pruefhinweis(b: Blatt) -> None:
     for f in satz.falsche_ergebnisse(b):
-        typer.secho(f"Ergebnis stimmt nicht: {f}", fg="red")
-    typer.echo("Bitte alle Aufgaben und Lösungen vor dem Einsatz prüfen. Ändern: blatt.json bearbeiten, dann „uebung pdf ORDNER“.")
+        typer.secho(txt("Ergebnis stimmt nicht: {f}", f=f), fg="red")
+    typer.echo(txt("Bitte alle Aufgaben und Lösungen vor dem Einsatz prüfen. Ändern: blatt.json bearbeiten, dann „uebung pdf ORDNER“."))
 
 
 @app.command()
@@ -228,7 +237,7 @@ def start(browser: Annotated[bool, typer.Option("--browser", help="im Browser st
 def plan_faecher():
     """Alle Fächer der Sekundarstufe I mit Kürzel und Fassung."""
     for f in dienst.faecher():
-        typer.echo(f"{f.code:<8} {f.version:<6} {f.fach}" + ("" if f.lesbar else "  (nur als PDF, nicht ladbar)"))
+        typer.echo(f"{f.code:<8} {f.version:<6} {f.fach}" + ("" if f.lesbar else txt("  (nur als PDF, nicht ladbar)")))
 
 
 @plan_app.command("laden")
@@ -237,11 +246,11 @@ def plan_laden(kuerzel: str, fassung: Annotated[str | None, typer.Option(help="z
     """Einen Fachplan laden, z. B. „uebung plan laden M --fassung V2“."""
     passend = [f for f in dienst.faecher() if f.code == kuerzel.upper() and fassung in (None, f.version)]
     if not passend:
-        raise Fehler(f"„{kuerzel}“ wurde nicht gefunden. „uebung plan faecher“ zeigt alle Kürzel.")
+        raise Fehler(txt("„{kuerzel}“ wurde nicht gefunden. „uebung plan faecher“ zeigt alle Kürzel.", kuerzel=kuerzel))
     if len(passend) > 1:
-        raise Fehler(f"Von {passend[0].fach} gibt es mehrere Fassungen: {', '.join(f.version for f in passend)}. Bitte eine mit --fassung wählen.")
+        raise Fehler(txt("Von {fach} gibt es mehrere Fassungen: {fassungen}. Bitte eine mit --fassung wählen.", fach=passend[0].fach, fassungen=', '.join(f.version for f in passend)))
     p = dienst.lade_plan(ein.lade(), passend[0])
-    typer.secho(f"{p.fach} ({p.version}): {sum(len(b.standards) for b in p.bereiche)} Standards geladen.", fg="green")
+    typer.secho(txt("{fach} ({version}): {zahl} Standards geladen.", fach=p.fach, version=p.version, zahl=sum(len(b.standards) for b in p.bereiche)), fg="green")
     for m in p.meldungen:
         typer.secho(f"  {m.ort}: {m.text}", fg="yellow")
 
@@ -253,7 +262,7 @@ def plan_suchen(suche: str, fach: Fach, klasse: Klasse = ""):
     plan = bildungsplan.waehle_plan(bildungsplan.lade(ein.lade().pfad), fach)
     treffer = bildungsplan.finde_standards(plan, suche, klasse, list(NIVEAUS), 10)
     if not treffer:
-        typer.echo("Nichts gefunden.")
+        typer.echo(txt("Nichts gefunden."))
     for b in treffer:
         typer.secho(b.bezug, bold=True)
         for n, t in b.texte.items():
@@ -266,7 +275,7 @@ def plan_suchen(suche: str, fach: Fach, klasse: Klasse = ""):
 @meldet
 def layout_neu(name: str):
     """Ein eigenes Layout anlegen, als Kopie des Standards."""
-    typer.echo(f"Angelegt: {satz.neues_layout(ein.lade().pfad, name)}\nDas Aussehen steht in {satz.HAUPTDATEI}.")
+    typer.echo(txt("Angelegt: {ordner}\nDas Aussehen steht in {HAUPTDATEI}.", ordner=satz.neues_layout(ein.lade().pfad, name), HAUPTDATEI=satz.HAUPTDATEI))
 
 
 @layout_app.command("liste")
@@ -283,8 +292,8 @@ def layout_liste():
 @meldet
 def schluessel(anbieter: Anbieter):
     """API-Schlüssel im Schlüsselbund speichern. Die Eingabe bleibt unsichtbar."""
-    ein.speichere_schluessel(anbieter, typer.prompt("Schlüssel", hide_input=True))
-    typer.echo("Gespeichert.")
+    ein.speichere_schluessel(anbieter, typer.prompt(txt("Schlüssel"), hide_input=True))
+    typer.echo(txt("Gespeichert."))
 
 
 @app.command()
@@ -292,7 +301,7 @@ def schluessel(anbieter: Anbieter):
 def modelle(filter_: Annotated[str, typer.Argument(metavar="FILTER")] = ""):
     """Verfügbare Modelle mit Preis, günstigste zuerst."""
     for m in [m for m in dienst.zugang(ein.lade(), mit_schluessel=False).modelle() if filter_.lower() in m.id.lower()][:40]:
-        typer.echo(f"{m.id:<50} {m.preis_ein * 1e6:>7.2f} $ / {m.preis_aus * 1e6:>7.2f} $ je Million Token")
+        typer.echo(txt("{id:<50} {ein:>7.2f} $ / {aus:>7.2f} $ je Million Token", id=m.id, ein=m.preis_ein * 1e6, aus=m.preis_aus * 1e6))
 
 
 @app.command()
@@ -303,6 +312,7 @@ def einstellen(
     modell: Annotated[str | None, typer.Option(help="Modell für den gewählten Anbieter")] = None,
     limit: Annotated[float | None, typer.Option(min=0, help="höchstens so viele US-Dollar im Monat")] = None,
     layout: Annotated[str | None, typer.Option()] = None,
+    sprache: Annotated[Literal["de", "en"] | None, typer.Option(help="Sprache der App: de oder en")] = None,
 ):
     """Einstellungen zeigen oder ändern."""
     e = ein.lade()
@@ -317,6 +327,9 @@ def einstellen(
     if layout:
         dienst.pruefe_layout(e, layout)
         e.layout = layout
+    if sprache:
+        e.sprache = sprache
+        setze_sprache(sprache)
     ein.speichere(e)
     summe, anfragen = ein.kosten_monat()
-    typer.echo(f"Ordner:   {e.pfad}\nAnbieter: {e.anbieter}\nModell:   {e.modell}\nLayout:   {e.layout}\nGrenze:   {e.limit:.2f} $ im Monat, verbraucht {geld(summe)} in {anfragen} Anfragen")
+    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, limit=e.limit, kosten=geld(summe), anfragen=anfragen))

@@ -53,6 +53,8 @@ Es öffnet sich ein eigenes Fenster. Lass das Terminal offen, solange du mit der
 
 ## Einmal einrichten
 
+Die App spricht auch Englisch. Das stellst du unter **Einstellungen** bei **Sprache / Language** um. Die Arbeitsblätter bleiben deutsch.
+
 ### 1. Bildungsplan laden
 
 1. Klicke links auf **Einstellungen** und dann auf **Fächerliste holen**.
@@ -204,6 +206,7 @@ uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 | `uebung entfernen ORDNER` | nimmt Dateien aus der Sammlung, löscht sie aber nicht |
 | `uebung plan suchen "Flächeninhalt" --fach M` | sucht Standards |
 | `uebung pdf ORDNER` | erstellt die PDFs eines Blatts neu |
+| `uebung einstellen --sprache en` | zeigt Meldungen auf Englisch |
 | `uebung modelle` | zeigt KI-Modelle mit Preis |
 | `uebung einstellen --modell NAME` | wählt ein anderes Modell |
 | `uebung einstellen --ordner ORDNER` | legt Arbeitsblätter, Bildungspläne und Layouts woanders ab als in `~/Unterricht`. Vorhandenes musst du selbst verschieben. |

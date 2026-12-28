@@ -26,3 +26,10 @@ The system SHALL accept only its own window or browser page.
 #### Scenario: Address without the key
 - **WHEN** a page is opened without the key of the current start
 - **THEN** no data is shown
+
+### Requirement: Choose the language
+The system SHALL show its window and messages in German or English, as chosen in the settings. Worksheets SHALL NOT change with this setting.
+
+#### Scenario: Switch to English
+- **WHEN** the teacher chooses English in the settings
+- **THEN** the window appears in English immediately and after the next start

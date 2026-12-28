@@ -160,3 +160,10 @@ def test_verlag_im_unterordner_bleibt_verlag(material):
     assert "1 Dateien bleiben Verlagsmaterial" in uebung("einlesen", material, "--herkunft", "eigen")
     herkunft = {t.pfad.name: t.herkunft for t in erzeugen.sammlung(einstellungen.lade()).alle()}
     assert herkunft == {"brueche.txt": "eigen", "seite.txt": "verlag"}
+
+
+def test_kommandozeile_auf_englisch(material):
+    assert "Folder:" in uebung("einstellen", "--sprache", "en")
+    assert "Files read: 1, tasks found: 3" in uebung("einlesen", material)
+    assert "No curriculum is loaded for “XY”" in uebung("plan", "suchen", "Brüche", "--fach", "XY", code=1)
+    assert "Ordner:" in uebung("einstellen", "--sprache", "de")

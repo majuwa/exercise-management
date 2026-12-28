@@ -14,6 +14,7 @@ from .bildungsplan import finde_standards, lade, nenne_standards, waehle_plan
 from .ki import Inhalt, Modell, Zugang, lies_antwort, schaetze, schema, schreibe_anfrage
 from .modelle import Bezug, Bildungsplan, Blatt, Fehler, Niveau
 from .sammlung import Sammlung, Treffer
+from .texte import geld, txt
 
 MAX_ZEICHEN = 4000
 
@@ -89,17 +90,17 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
     if aufgaben is not None:
         alle = {t.id: t for t in s.alle()}
         if fehlt := [i for i in aufgaben if i not in alle]:
-            raise Fehler(f"Aufgabe {fehlt[0]} gibt es in der Sammlung nicht.")
+            raise Fehler(txt("Aufgabe {nummer} gibt es in der Sammlung nicht.", nummer=fehlt[0]))
         gewaehlt, verlag = [alle[i] for i in aufgaben], 0
         if gesperrt := [t.id for t in gewaehlt if t.herkunft == "verlag"]:
-            raise Fehler(f"Aufgabe {gesperrt[0]} ist Verlagsmaterial und wird nicht an die KI gesendet. Beschreibe die Art der Aufgabe stattdessen im Wunsch.")
+            raise Fehler(txt("Aufgabe {nummer} ist Verlagsmaterial und wird nicht an die KI gesendet. Beschreibe die Art der Aufgabe stattdessen im Wunsch.", nummer=gesperrt[0]))
     else:
         gewaehlt, verlag = waehle_vorlagen(_passende(s, wunsch, klasse, fach, plan), vorlagen)
 
     inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt])
     modell = next((m for m in zugang.modelle() if m.id == e.modell), None)
     if modell is None:
-        raise Fehler(f"Das Modell „{e.modell}“ ist bei {zugang.name} nicht verfügbar. Mit „uebung modelle“ siehst du die Auswahl.")
+        raise Fehler(txt("Das Modell „{modell}“ ist bei {name} nicht verfügbar. Mit „uebung modelle“ siehst du die Auswahl.", modell=e.modell, name=zugang.name))
     anfrage = schreibe_anfrage(inhalt)
     return Vorhaben(inhalt, gewaehlt, verlag, anfrage, modell, *schaetze(anfrage, schema(niveaus), anzahl, len(niveaus), modell))
 
@@ -118,7 +119,7 @@ def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Erg
         _, grenze, erwartet, hoechstens = schaetze(anfrage, schema(i.niveaus), anzahl, len(i.niveaus), v.modell)
         rest = limit - ein.kosten_monat()[0]
         if hoechstens > rest:
-            raise Fehler(f"Diese Anfrage könnte bis zu {hoechstens:.4f} $ kosten. In diesem Monat sind noch {max(rest, 0):.2f} $ frei. Es wurde nichts gesendet.")
+            raise Fehler(txt("Diese Anfrage könnte bis zu {hoechstens} kosten. In diesem Monat sind noch {rest} frei. Es wurde nichts gesendet.", hoechstens=geld(hoechstens), rest=geld(max(rest, 0))))
         a = zugang.frage(v.modell, anfrage, schema(i.niveaus), grenze)
         # Ohne Angaben zum Verbrauch zählt die Schätzung, damit die Monatsgrenze trotzdem greift.
         if not a.ein and not a.kosten:
@@ -140,7 +141,7 @@ def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Erg
             if not aufgaben:
                 raise
     if not aufgaben:
-        raise Fehler("Das Modell hat zweimal keine brauchbaren Aufgaben geliefert. Ein anderes Modell oder ein klarerer Wunsch hilft meist.")
+        raise Fehler(txt("Das Modell hat zweimal keine brauchbaren Aufgaben geliefert. Ein anderes Modell oder ein klarerer Wunsch hilft meist."))
     blatt = Blatt(titel=titel or aufgaben[0].titel, fach=i.fach, klasse=i.klasse, niveaus=i.niveaus, wunsch=i.wunsch, standards=i.standards,
                   vorlagen=[f"{t.pfad.name}: {t.titel}" for t in v.vorlagen], aufgaben=aufgaben, erstellt=datetime.now().astimezone().isoformat(timespec="seconds"))
     fehlend = i.anzahl - len(aufgaben)
@@ -153,12 +154,12 @@ def lies_blatt(datei: Path) -> Blatt:
     try:
         b = Blatt.model_validate_json(datei.read_text("utf-8"))
     except OSError:
-        raise Fehler(f"{datei} gibt es nicht.") from None
+        raise Fehler(txt("{datei} gibt es nicht.", datei=datei)) from None
     except ValidationError as x:
         f = x.errors()[0]
-        raise Fehler(f"{datei} ist fehlerhaft bei {' > '.join(map(str, f['loc'])) or 'JSON'}: {f['msg']}") from None
+        raise Fehler(txt("{datei} ist fehlerhaft bei {ort}: {grund}", datei=datei, ort=' > '.join(map(str, f['loc'])) or 'JSON', grund=f['msg'])) from None
     if any(n not in a.niveaus for a in b.aufgaben for n in b.niveaus):
-        raise Fehler(f"In {datei} fehlt bei einer Aufgabe ein Niveau.")
+        raise Fehler(txt("In {datei} fehlt bei einer Aufgabe ein Niveau.", datei=datei))
     return b
 
 
@@ -178,4 +179,4 @@ def lege_ab(b: Blatt, unterricht: Path) -> Path:
             continue
         ein.schreibe_json(ordner / "blatt.json", b.model_dump())
         return ordner
-    raise Fehler(f"Es gibt schon zu viele Ordner mit dem Namen „{name}“.")
+    raise Fehler(txt("Es gibt schon zu viele Ordner mit dem Namen „{name}“.", name=name))

@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from uebungsblatt import bildungsplan as bp
-from uebungsblatt import cli, dienst, ki
+from uebungsblatt import cli, dienst, ki, texte
 
 FIXTURES = Path(__file__).parents[2] / "tests" / "fixtures"
 
@@ -52,6 +52,7 @@ def umgebung(tmp_path, monkeypatch):
     """Eigener Datenordner, damit Tests nie echte Daten berühren."""
     monkeypatch.setenv("UEBUNGSBLATT_DATEN", str(tmp_path / "daten"))
     monkeypatch.setenv("UEBUNGSBLATT_EDEN_KEY", "sk-geheim")
+    texte.setze_sprache("de")
     unterricht = tmp_path / "Unterricht"
     cli.ein.speichere(cli.ein.Einstellungen(ordner=str(unterricht)))
     return unterricht
