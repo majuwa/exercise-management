@@ -17,7 +17,7 @@ Die App läuft auf MacBooks mit Apple-Chip (M1 oder neuer).
 
 ## Ein Arbeitsblatt erstellen
 
-1. **Übungen hinzufügen** (freiwillig): PDF, Word oder Text. Lege die Herkunft fest. Verlagsmaterial bleibt auf dem Mac.
+1. **Übungen hinzufügen** (freiwillig): PDF, Word (auch ältere `.doc`-Dateien) oder Text. Formeln aus dem Word-Formeleditor bleiben erhalten, Bilder nicht. Lege die Herkunft fest. Verlagsmaterial bleibt auf dem Mac.
 2. **Neues Blatt:** Standards ankreuzen, bei Bedarf einzelne Aufgaben als Vorlage ankreuzen und den Wunsch beschreiben.
 3. Prüfe die geschätzten Kosten und klicke auf **Arbeitsblatt erzeugen**.
 4. Sieh dir die Aufgaben und Lösungen für jedes Niveau an. Die App rechnet einfache Terme nach. Alles andere musst du selbst prüfen.

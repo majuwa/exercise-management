@@ -1,16 +1,18 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
+import { leseDoc, leseDocx } from './word'
 
-export const FORMATE = ['pdf', 'docx', 'md', 'txt']
+export const FORMATE = ['pdf', 'docx', 'doc', 'md', 'txt']
 
 /** Liest den Text einer Datei. Alles geschieht lokal. */
 export async function leseText(pfad: string): Promise<string> {
   const ext = extname(pfad).slice(1).toLowerCase()
   let text: string
   if (ext === 'pdf') text = await lesePdf(pfad)
-  else if (ext === 'docx') text = (await (await import('mammoth')).default.extractRawText({ path: pfad })).value.replace(/\n{2,}/g, '\n')
+  else if (ext === 'docx') text = await leseDocx(pfad)
+  else if (ext === 'doc') text = await leseDoc(pfad)
   else if (ext === 'md' || ext === 'txt') text = await readFile(pfad, 'utf8')
-  else throw new Error('Dieses Format kann die App nicht lesen. Möglich sind PDF, Word (.docx), Markdown und Text.')
+  else throw new Error('Dieses Format kann die App nicht lesen. Möglich sind PDF, Word, Markdown und Text.')
   text = saeubere(text)
   if (text.replace(/\W/g, '').length < 10) {
     throw new Error(ext === 'pdf'

@@ -176,6 +176,14 @@ describe('Schutz', () => {
     await dienst.standardBestaetigen(plan.id, 's3', { G: 'Zahlen ordnen' })
     expect((await dienst.vorschau(auswahl({ standards: [{ plan: plan.id, standard: 's3' }] }), false)).anfrage).toContain('Zahlen ordnen')
   })
+  test('Übung: schnelle Änderungen bleiben beide erhalten, Entfernen lässt die Datei liegen', async () => {
+    const u = await dienst.uebungImportieren(fileURLToPath(new URL('../fixtures/brueche.docx', import.meta.url)))
+    await Promise.all([dienst.uebungAendern(u.id, { fach: 'Mathematik' }), dienst.uebungAendern(u.id, { klasse: '6' })])
+    expect((await dienst.uebungen())[0]).toMatchObject({ fach: 'Mathematik', klasse: '6' })
+    await dienst.uebungEntfernen(u.id)
+    expect(await dienst.uebungen()).toEqual([])
+    expect(readdirSync(join(ordner, 'vorlagen'))).toContain('brueche.docx')
+  })
   test('überschreibt keine vorhandenen Dateien', async () => {
     const a = await schreibeNeu(ordner, 'a.pdf', Buffer.from('1'))
     const b = await schreibeNeu(ordner, 'a.pdf', Buffer.from('2'))

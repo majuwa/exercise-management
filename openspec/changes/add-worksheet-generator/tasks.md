@@ -28,6 +28,7 @@
 - [x] 4.2 Split files into selectable parts; verify that an eight-task sample yields eight parts
 - [x] 4.3 Add rights marks, with publisher material as the default, and tags; verify that publisher text can never enter a request
 - [x] 4.4 Build the library page with keyword search; verify importing, marking, searching and filtering with a test in the app
+- [ ] 4.5 Keep Word equations and automatic numbers, read DOC files on macOS, and let the teacher remove exercises; verify with a numbered sample with fractions and on the macOS runner
 
 ## 5. Model access and generation
 

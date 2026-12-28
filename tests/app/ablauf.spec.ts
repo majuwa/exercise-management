@@ -111,6 +111,9 @@ test('vom leeren Start bis zum PDF', async () => {
   await expect(seite.getByText('Keine Übung passt')).toBeVisible()
   await seite.getByLabel('Übungen durchsuchen').fill('')
   await bild('3-uebungen')
+  await seite.getByRole('button', { name: 'acht-aufgaben entfernen' }).click()
+  await seite.getByRole('button', { name: 'Behalten' }).click()
+  await expect(seite.getByRole('heading', { name: 'acht-aufgaben' })).toBeVisible()
 
   await nav('Einstellungen')
   await seite.getByLabel(/Schlüssel \(API-Key\)/).fill('sk-geheim')

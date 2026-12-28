@@ -27,7 +27,7 @@ export function Uebungen({ uebungen, neuGeladen }: { uebungen: Uebung[]; neuGela
       {probleme.map((e) => <Meldung key={e.name}><b>{e.name}</b>: {e.fehler}</Meldung>)}
       {gelungen > 0 && <Meldung art="gut" zu={() => setErgebnis([])}>{gelungen === 1 ? 'Eine Datei wurde' : `${gelungen} Dateien wurden`} hinzugefügt. Lege fest, woher das Material stammt, damit du es als Vorlage nutzen kannst.</Meldung>}
       {!uebungen.length
-        ? <Leer titel="Eigene Übungen als Vorlage nutzen"><p>PDF, Word (.docx), Markdown oder Text. Die App liest den Text auf diesem Computer aus.</p>{knopf}</Leer>
+        ? <Leer titel="Eigene Übungen als Vorlage nutzen"><p>PDF, Word, Markdown oder Text. Die App liest den Text auf diesem Computer aus.</p>{knopf}</Leer>
         : (
           <>
             <div className="filter">
@@ -36,15 +36,17 @@ export function Uebungen({ uebungen, neuGeladen }: { uebungen: Uebung[]; neuGela
               <select aria-label="Nach Klasse filtern" value={klasse} onChange={(e) => setKlasse(e.target.value)}><option value="">Alle Klassen</option>{werte('klasse').map((f) => <option key={f} value={f}>Klasse {f}</option>)}</select>
             </div>
             {!treffer.length && <p className="grau">Keine Übung passt zu dieser Suche.</p>}
-            {treffer.map((u) => <Karte key={u.id} u={u} aendere={(f) => tue('aendern', async () => { await api.uebungAendern(u.id, f); await neuGeladen() })} />)}
+            {treffer.map((u) => <Karte key={u.id} u={u} aendere={(f) => tue('aendern', async () => { await api.uebungAendern(u.id, f); await neuGeladen() })}
+              entferne={() => tue('entfernen', async () => { await api.uebungEntfernen(u.id); await neuGeladen() })} />)}
           </>
         )}
     </>
   )
 }
 
-function Karte({ u, aendere }: { u: Uebung; aendere: (f: Parameters<typeof api.uebungAendern>[1]) => void }) {
+function Karte({ u, aendere, entferne }: { u: Uebung; entferne: () => void; aendere: (f: Parameters<typeof api.uebungAendern>[1]) => void }) {
   const [fach, setFach] = useState(u.fach)
+  const [fragt, setFragt] = useState(false)
   const [themen, setThemen] = useState(u.themen.join(', '))
   return (
     <section className="karte uebungskarte">
@@ -61,6 +63,9 @@ function Karte({ u, aendere }: { u: Uebung; aendere: (f: Parameters<typeof api.u
       </div>
       {u.rechte === 'verlag' && <p className="klein">Verlagsmaterial bleibt auf diesem Computer und wird nie an die KI gesendet. Inhalte aus Schulbüchern dürfen Lehrkräfte in der Regel nicht in KI-Systeme eingeben.</p>}
       <details><summary>{u.teile.length} {u.teile.length === 1 ? 'Teil' : 'Teile'} ansehen</summary>{u.teile.map((t, i) => <p key={i} className="vortext">{t.text}</p>)}</details>
+      {fragt
+        ? <div className="knoepfe"><span>Aus der Sammlung entfernen? Die Datei bleibt im Ordner „vorlagen“.</span><button className="gefahr" onClick={entferne}>Entfernen</button><button onClick={() => setFragt(false)}>Behalten</button></div>
+        : <div className="knoepfe"><button aria-label={`${u.name} entfernen`} onClick={() => setFragt(true)}>Entfernen</button></div>}
     </section>
   )
 }

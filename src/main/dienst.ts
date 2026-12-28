@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { basename, extname, join, relative } from 'node:path'
 import { z } from 'zod'
 import type { Erzeugt } from '../shared/api'
@@ -195,7 +195,26 @@ export class Dienst {
     return uebung
   }
 
-  async uebungAendern(id: string, felder: { name?: string; rechte?: Rechte; fach?: string; klasse?: string; themen?: string[] }): Promise<Uebung> {
+  /** Nacheinander, damit zwei schnelle Änderungen an einer Übung sich nicht überschreiben. */
+  uebungAendern(id: string, felder: { name?: string; rechte?: Rechte; fach?: string; klasse?: string; themen?: string[] }): Promise<Uebung> {
+    const lauf = this.uebungsAenderung.then(() => this.aendereUebung(id, felder))
+    this.uebungsAenderung = lauf.catch(() => {})
+    return lauf
+  }
+
+  /** Entfernt nur den Eintrag der Sammlung. Die Datei im Vorlagenordner bleibt liegen. */
+  uebungEntfernen(id: string): Promise<void> {
+    const lauf = this.uebungsAenderung.then(async () => {
+      const u = (await this.uebungen()).find((x) => x.id === id)
+      if (u) await rm(join(await this.vorlagen(), 'bibliothek', `${u.id}.json`), { force: true })
+    })
+    this.uebungsAenderung = lauf.catch(() => {})
+    return lauf
+  }
+
+  private uebungsAenderung: Promise<unknown> = Promise.resolve()
+
+  private async aendereUebung(id: string, felder: object): Promise<Uebung> {
     const alt = (await this.uebungen()).find((x) => x.id === id)
     if (!alt) throw new Error('Diese Übung wurde nicht gefunden.')
     const neu = uebungSchema.parse({ ...alt, ...uebungFelder.parse(felder) })

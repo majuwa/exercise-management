@@ -74,6 +74,7 @@ const api: Api = {
     return ergebnis
   },
   uebungAendern: (id, f) => dienst.uebungAendern(id, f),
+  uebungEntfernen: (id) => dienst.uebungEntfernen(id),
   vorschau: (a, neu) => dienst.vorschau(a, neu),
   erzeugen: (a, neu) => dienst.erzeugen(a, neu),
   aufgabeVorschau: (b, i, w) => dienst.aufgabeVorschau(b, i, w),

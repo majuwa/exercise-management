@@ -27,6 +27,7 @@ export interface Api {
   /** Öffnet den Dateidialog; gibt je Datei ein Ergebnis zurück. */
   uebungenImportieren(): Promise<{ name: string; uebung?: Uebung; fehler?: string }[]>
   uebungAendern(id: string, felder: { name?: string; rechte?: Rechte; fach?: string; klasse?: string; themen?: string[] }): Promise<Uebung>
+  uebungEntfernen(id: string): Promise<void>
 
   vorschau(a: Auswahl, neu: boolean): Promise<Vorschau>
   erzeugen(a: Auswahl, neu: boolean): Promise<Erzeugt>
@@ -42,7 +43,7 @@ export interface Api {
 export const KANAELE = [
   'status', 'einstellungenSpeichern', 'ordnerWaehlen', 'schluesselSpeichern', 'modelle',
   'faecher', 'plaene', 'planImportieren', 'standardBestaetigen', 'quelleOeffnen',
-  'uebungen', 'uebungenImportieren', 'uebungAendern',
+  'uebungen', 'uebungenImportieren', 'uebungAendern', 'uebungEntfernen',
   'vorschau', 'erzeugen', 'aufgabeVorschau', 'aufgabeNeu',
   'blaetter', 'blattSpeichern', 'exportieren', 'dateiOeffnen'
 ] as const satisfies readonly (keyof Api)[]

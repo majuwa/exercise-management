@@ -7,11 +7,15 @@ Keeps the teacher's existing exercises in one local place, so that they can be f
 ## ADDED Requirements
 
 ### Requirement: Import exercises
-The system SHALL import exercises from PDF, DOCX, Markdown and plain text files and extract their text locally.
+The system SHALL import exercises from PDF, Word (DOCX, and DOC on macOS), Markdown and plain text files and extract their text locally. Word equations SHALL be kept as formulas, automatic numbers as text, and pictures as a visible placeholder.
 
 #### Scenario: Import a Word file
 - **WHEN** the teacher adds a DOCX file with exercises
 - **THEN** its text appears in the library and the original file is unchanged
+
+#### Scenario: Word file with equations and automatic numbers
+- **WHEN** the teacher adds a DOCX file whose tasks use Word's automatic numbering and equation editor
+- **THEN** each numbered task becomes its own part and its fractions are typeset as formulas
 
 #### Scenario: Scan without text
 - **WHEN** the teacher adds a PDF that contains only scanned images
@@ -51,3 +55,10 @@ The system SHALL let the teacher tag exercises with subject, class and topic, an
 #### Scenario: Filter by class
 - **WHEN** the teacher filters by Mathematik and class 6
 - **THEN** only exercises with both tags are shown
+
+### Requirement: Remove exercises
+The system SHALL let the teacher remove an exercise from the library after a confirmation, and SHALL keep the file itself in the template folder.
+
+#### Scenario: Remove an imported file
+- **WHEN** the teacher removes an exercise and confirms
+- **THEN** it is no longer listed or selectable and its file is still in `vorlagen`
