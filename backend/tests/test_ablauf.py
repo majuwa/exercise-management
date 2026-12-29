@@ -1,6 +1,8 @@
 """Der ganze Weg über die Kommandozeile, mit einem nachgestellten KI-Anbieter."""
 
 import json
+import sqlite3
+from contextlib import closing
 
 import pdfplumber
 import pytest
@@ -23,7 +25,7 @@ def text(pfad):
 
 
 def test_vom_ordner_zum_pdf(material, umgebung, anbieter):
-    aus = uebung("einlesen", material, "--herkunft", "eigen", "--fach", "M", "--klasse", "6")
+    aus = uebung("einlesen", material, "--fach", "M", "--klasse", "6")
     assert "1 Dateien gelesen, 3 Aufgaben" in aus
     assert "scan.pdf: Kein lesbarer Text" in aus
 
@@ -66,16 +68,14 @@ def test_vom_ordner_zum_pdf(material, umgebung, anbieter):
     assert "Bitte prüfen" in text(ordner / "Lösungen.pdf")
 
 
-def test_verlagsmaterial_wird_nie_gesendet(material, anbieter):
-    assert "gelten neue Dateien als Verlagsmaterial" in uebung("einlesen", material)
-    anbieter.antworten = [[aufgabe("A")]]
-    assert "2 passende Aufgaben sind Verlagsmaterial" in uebung("neu", "Brüche", "-f", "M", "-a", 1, "--ja")
-    assert "Addiere" not in anbieter.gesendet[0]["messages"][1]["content"]
-    assert "Verlagsmaterial und wird nicht" in uebung("neu", "Brüche", "-f", "M", "--aufgabe", 1, "--ja", code=1)
-    assert len(anbieter.gesendet) == 1
-    # Die Herkunft lässt sich ohne neues Einlesen ändern.
-    assert "1 Dateien unverändert" in uebung("einlesen", material, "--herkunft", "eigen")
-    assert "Addiere" in uebung("neu", "Brüche", "-f", "M", "--vorschau")
+def test_vorlage_von_hand_waehlen(material, anbieter):
+    uebung("einlesen", material)
+    assert "1 Dateien unverändert" in uebung("einlesen", material)
+    aus = uebung("neu", "Brüche", "-f", "M", "--aufgabe", 2, "--vorschau")
+    assert "Kürze die Brüche" in aus
+    assert "Addiere die Brüche" not in aus
+    assert "gibt es in der Sammlung nicht" in uebung("neu", "Brüche", "-f", "M", "--aufgabe", 99, "--ja", code=1)
+    assert anbieter.gesendet == []
 
 
 def test_fehlende_aufgaben_werden_einmal_nachgefragt(material, anbieter):
@@ -98,12 +98,11 @@ def test_grenze_und_fehler(material, umgebung, anbieter):
 
 
 def test_geaenderte_datei_und_entfernen(material):
-    uebung("einlesen", material, "--herkunft", "eigen")
+    uebung("einlesen", material)
     (material / "brueche.txt").write_text("Aufgabe 1\nMultipliziere Dezimalzahlen.")
     assert "1 Dateien gelesen, 1 Aufgaben" in uebung("einlesen", material)
     aus = uebung("sammlung")
     assert aus.count("brueche.txt") == 1
-    assert "eigen" in aus
     uebung("entfernen", material)
     assert "Nichts gefunden" in uebung("sammlung")
     assert (material / "brueche.txt").exists()
@@ -113,13 +112,13 @@ def test_ordner_mit_datei(material, umgebung, anbieter):
     assert "Angelegt" in uebung("vorbereiten", material)
     assert "gibt es schon" in uebung("vorbereiten", material, code=1)
     datei = material / "uebung.toml"
-    # Die unveränderte Vorlage ist gültig und lässt Material zunächst gesperrt.
-    assert "Verlagsmaterial" in uebung("los", material, "--vorschau")
+    # Die unveränderte Vorlage ist gültig.
+    assert "Addiere die Brüche" in uebung("los", material, "--vorschau")
 
     (material / "Buch").mkdir()
     (material / "Buch" / "seite.txt").write_text("Aufgabe 1\nBrüche aus dem Buch erweitern.")
-    (material / "Buch" / "uebung.toml").write_text('herkunft = "verlag"')
-    datei.write_text("""fach = "M"\nklasse = 6\nherkunft = "eigen"
+    (material / "Buch" / "uebung.toml").write_text('fach = "D"')
+    datei.write_text("""fach = "M"\nklasse = 6
 [[blatt]]\nwunsch = "Brüche"\nanzahl = 1\nniveau = "G"
 [[blatt]]\nwunsch = "Unmöglich"\nstandards = ["9.9 (9)"]
 [[blatt]]\nwunsch = "Zahlen runden"\nanzahl = 1\n""", "utf-8")
@@ -132,11 +131,12 @@ def test_ordner_mit_datei(material, umgebung, anbieter):
     assert "Klasse 6. Niveaus: G." in gesendet[0]
     assert "Addiere die Brüche" in gesendet[0]
     assert "aus dem Buch" not in "".join(gesendet)
-    assert "seite.txt, verlag" in uebung("sammlung")
+    assert "seite.txt" in uebung("sammlung", "--fach", "D")
+    assert "seite.txt" not in uebung("sammlung", "--fach", "M")
 
 
 @pytest.mark.parametrize(("inhalt", "meldung"), [
-    ("fach = M", "nicht lesbar"), ('fahc = "M"', "„fahc“: Diese Angabe gibt es nicht"), ('herkunft = "buch"', "herkunft"),
+    ("fach = M", "nicht lesbar"), ('fahc = "M"', "„fahc“: Diese Angabe gibt es nicht"),
     ('fach = "M"\n[[blatt]]\nanzahl = 2', "blatt > 1 > wunsch“: Diese Angabe fehlt"), ('fach = "M"\n[[blatt]]\nwunsch = "x"\nniveau = "X"', "Als Niveau gehen"),
     ('fach = "M"', "kein Abschnitt"), ('[[blatt]]\nwunsch = "x"', "fehlt das Fach")])
 def test_fehler_in_der_datei(material, anbieter, inhalt, meldung):
@@ -149,17 +149,23 @@ def test_fehler_in_der_datei(material, anbieter, inhalt, meldung):
 @pytest.mark.parametrize("eingelesen", ["M", "Mathematik", ""])
 def test_fach_als_kuerzel_name_oder_kennung(material, eingelesen, gewaehlt):
     e = einstellungen.lade()
-    erzeugen.sammlung(e).einlesen([material], "eigen", eingelesen, "6")
+    erzeugen.sammlung(e).einlesen([material], eingelesen, "6")
     assert erzeugen.vorschlaege(e, "Brüche", fach=gewaehlt, klasse="6", niveaus=["G"])[1]
 
 
-def test_verlag_im_unterordner_bleibt_verlag(material):
-    (material / "buch").mkdir()
-    (material / "buch" / "seite.txt").write_text("Aufgabe 1\nBrüche aus dem Buch addieren.")
-    (material / "buch" / "uebung.toml").write_text('herkunft = "verlag"')
-    assert "1 Dateien bleiben Verlagsmaterial" in uebung("einlesen", material, "--herkunft", "eigen")
-    herkunft = {t.pfad.name: t.herkunft for t in erzeugen.sammlung(einstellungen.lade()).alle()}
-    assert herkunft == {"brueche.txt": "eigen", "seite.txt": "verlag"}
+def test_aeltere_sammlung_wird_umgestellt(material, anbieter):
+    datei = einstellungen.datenordner() / "sammlung.sqlite"
+    datei.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(datei)) as db, db:
+        db.executescript("""
+            create table datei (id integer primary key, pfad text unique not null, pruefsumme text not null,
+              herkunft text not null, fach text not null, klasse text not null);
+            create table aufgabe (id integer primary key, datei integer not null references datei(id) on delete cascade,
+              nr integer not null, titel text not null, text text not null);
+            insert into datei values (1, '/alt/seite.txt', 'x', 'verlag', 'M', '6');
+            insert into aufgabe values (1, 1, 1, 'Aufgabe 1', 'Brüche erweitern.');""")
+    assert "1 Dateien gelesen" in uebung("einlesen", material)
+    assert "Brüche erweitern." in uebung("neu", "Brüche erweitern", "-f", "M", "-k", "6", "--vorschau")
 
 
 def test_kommandozeile_auf_englisch(material):

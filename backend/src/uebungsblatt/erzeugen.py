@@ -25,7 +25,6 @@ class Vorhaben:
 
     inhalt: Inhalt
     vorlagen: list[Treffer]
-    verlag: int
     anfrage: str
     modell: Modell
     tokens: int
@@ -47,20 +46,20 @@ def sammlung(e: ein.Einstellungen) -> Sammlung:
     return Sammlung(ein.datenordner() / "sammlung.sqlite")
 
 
-def waehle_vorlagen(treffer: list[Treffer], hoechstens: int) -> tuple[list[Treffer], int]:
-    """Die besten eigenen oder freien Aufgaben. Verlagsmaterial wird nur gezählt, nie verwendet."""
+def waehle_vorlagen(treffer: list[Treffer], hoechstens: int) -> list[Treffer]:
+    """Die besten Aufgaben, ohne Doppelte und mit begrenzter Länge."""
     if not treffer:
-        return [], 0
+        return []
     gut = [t for t in treffer if t.titel != "Vorspann" and t.wert >= treffer[0].wert * 0.3]
-    frei, texte, zeichen = [], set(), 0
+    gewaehlt, texte, zeichen = [], set(), 0
     for t in gut:
         norm = re.sub(r"\W", "", t.text).lower()
-        if t.herkunft == "verlag" or norm in texte or len(frei) >= hoechstens or zeichen + len(t.text) > MAX_ZEICHEN:
+        if norm in texte or len(gewaehlt) >= hoechstens or zeichen + len(t.text) > MAX_ZEICHEN:
             continue
         texte.add(norm)
         zeichen += len(t.text)
-        frei.append(t)
-    return frei, sum(t.herkunft == "verlag" for t in gut)
+        gewaehlt.append(t)
+    return gewaehlt
 
 
 def _passende(s: Sammlung, wunsch: str, klasse: str, fach: str, plan: Bildungsplan | None) -> list[Treffer]:
@@ -70,7 +69,7 @@ def _passende(s: Sammlung, wunsch: str, klasse: str, fach: str, plan: Bildungspl
 
 
 def vorschlaege(e: ein.Einstellungen, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau]) -> tuple[list[Bezug], list[Treffer]]:
-    """Bis zu acht Standards und zwölf Aufgaben zum Auswählen, beste zuerst. Verlagsmaterial ist dabei, darf aber nicht gesendet werden."""
+    """Bis zu acht Standards und zwölf Aufgaben zum Auswählen, beste zuerst."""
     plan = waehle_plan(lade(e.pfad), fach)
     aufgaben = [t for t in _passende(sammlung(e), wunsch, klasse, fach, plan) if t.titel != "Vorspann"]
     return finde_standards(plan, wunsch, klasse, niveaus, 8), aufgaben[:12]
@@ -91,18 +90,16 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
         alle = {t.id: t for t in s.alle()}
         if fehlt := [i for i in aufgaben if i not in alle]:
             raise Fehler(txt("Aufgabe {nummer} gibt es in der Sammlung nicht.", nummer=fehlt[0]))
-        gewaehlt, verlag = [alle[i] for i in aufgaben], 0
-        if gesperrt := [t.id for t in gewaehlt if t.herkunft == "verlag"]:
-            raise Fehler(txt("Aufgabe {nummer} ist Verlagsmaterial und wird nicht an die KI gesendet. Beschreibe die Art der Aufgabe stattdessen im Wunsch.", nummer=gesperrt[0]))
+        gewaehlt = [alle[i] for i in aufgaben]
     else:
-        gewaehlt, verlag = waehle_vorlagen(_passende(s, wunsch, klasse, fach, plan), vorlagen)
+        gewaehlt = waehle_vorlagen(_passende(s, wunsch, klasse, fach, plan), vorlagen)
 
     inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt])
     modell = next((m for m in zugang.modelle() if m.id == e.modell), None)
     if modell is None:
         raise Fehler(txt("Das Modell „{modell}“ ist bei {name} nicht verfügbar. Mit „uebung modelle“ siehst du die Auswahl.", modell=e.modell, name=zugang.name))
     anfrage = schreibe_anfrage(inhalt)
-    return Vorhaben(inhalt, gewaehlt, verlag, anfrage, modell, *schaetze(anfrage, schema(niveaus), anzahl, len(niveaus), modell))
+    return Vorhaben(inhalt, gewaehlt, anfrage, modell, *schaetze(anfrage, schema(niveaus), anzahl, len(niveaus), modell))
 
 
 def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Ergebnis:

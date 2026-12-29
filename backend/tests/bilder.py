@@ -54,8 +54,6 @@ def nimm_auf(p: Page) -> None:
 
     reiter("Sammlung")
     p.get_by_label(text("Ordner oder Datei")).fill("~/Documents/Mathe")
-    p.get_by_label(text("Herkunft")).first.click()
-    p.get_by_role("option", name=text("Selbst erstellt")).click()
     knopf("Einlesen")
     p.get_by_text(re.compile("Dateien gelesen|Files read")).wait_for()
     bild("3-sammlung")

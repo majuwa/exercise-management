@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from . import auftrag, bildungsplan, dienst, erzeugen, satz
 from . import einstellungen as ein
-from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Herkunft
+from .modelle import NIVEAUS, Anbieter, Blatt, Fehler
 from .texte import geld, lesebericht, setze_sprache, txt
 
 app = typer.Typer(help="Neue Arbeitsblätter aus eigenen Arbeitsblättern und dem Bildungsplan.", no_args_is_help=True, pretty_exceptions_enable=False, add_completion=False)
@@ -49,12 +49,11 @@ def meldet(f):
 @meldet
 def einlesen(
     pfade: Annotated[list[Path], typer.Argument(help="Dateien oder Ordner: pdf, docx, doc, pptx, ppt, md, txt")],
-    herkunft: Annotated[Herkunft | None, typer.Option(help="eigen = selbst erstellt, offen = freie Lizenz, verlag = bleibt auf diesem Computer")] = None,
     fach: Annotated[str | None, typer.Option("--fach", "-f")] = None,
     klasse: Annotated[str | None, typer.Option("--klasse", "-k")] = None,
 ):
     """Arbeitsblätter in die Sammlung aufnehmen oder aktualisieren."""
-    b = erzeugen.sammlung(ein.lade()).einlesen(pfade, herkunft, fach, klasse)
+    b = erzeugen.sammlung(ein.lade()).einlesen(pfade, fach, klasse)
     _zeige_bericht(b)
 
 
@@ -62,8 +61,6 @@ def _zeige_bericht(b) -> None:
     typer.echo("\n".join(lesebericht(b)))
     for pfad, text in b.fehler:
         typer.secho(f"  {pfad.name}: {text}", fg="yellow")
-    if b.neu and b.ohne_herkunft:
-        typer.echo(txt("Ohne --herkunft gelten neue Dateien als Verlagsmaterial und werden nie an die KI gesendet.\nFür eigenes Material „--herkunft eigen“ angeben oder herkunft in uebung.toml eintragen."))
 
 
 @app.command()
@@ -76,7 +73,7 @@ def sammlung(suche: Annotated[str, typer.Argument(help="Suchbegriff; leer zeigt 
     if not treffer:
         typer.echo(txt("Nichts gefunden."))
     for t in treffer[:30]:
-        typer.echo(f"{t.id:>5}  {t.titel}  [{t.pfad.name}, {t.herkunft}]")
+        typer.echo(f"{t.id:>5}  {t.titel}  [{t.pfad.name}]")
         if alles:
             typer.echo("       " + t.text.replace("\n", "\n       ") + "\n")
     if len(treffer) > 30:
@@ -135,9 +132,7 @@ def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int]
     for t in v.vorlagen:
         typer.echo(f"  {t.id}  {t.titel}  [{t.pfad.name}]")
     if not v.vorlagen:
-        typer.echo(txt("  keine passenden eigenen Aufgaben gefunden"))
-    if v.verlag:
-        typer.echo(txt("  ({verlag} passende Aufgaben sind Verlagsmaterial und wurden ausgelassen)", verlag=v.verlag))
+        typer.echo(txt("  keine passenden Aufgaben gefunden"))
     typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id, name=zugang.name))
     if vorschau:
         typer.echo("\n" + v.anfrage)
@@ -174,7 +169,7 @@ def los(
     blaetter = [b.model_copy(update={"fach": b.fach or a.fach, "klasse": b.klasse or a.klasse}) for b in a.blatt]
     if any(not b.fach for b in blaetter):
         raise Fehler(txt("In {datei} fehlt das Fach.", datei=datei))
-    _zeige_bericht(erzeugen.sammlung(e).einlesen([ordner], None, None, None))
+    _zeige_bericht(erzeugen.sammlung(e).einlesen([ordner], None, None))
     misslungen = 0
     for i, b in enumerate(blaetter, 1):
         typer.secho(txt("\nBlatt {i} von {gesamt}: {wunsch}", i=i, gesamt=len(blaetter), wunsch=b.wunsch), bold=True, fg="cyan")

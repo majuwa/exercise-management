@@ -22,7 +22,7 @@ This is how a worksheet is made:
 4. **Creation:** The AI writes new tasks with solutions. Your tasks serve as examples.
 5. **Checking:** You look at the worksheet, improve single tasks and print the PDFs.
 
-Reading, searching and making PDFs happen on your Mac. A request goes to the AI only when you create a worksheet. Textbook pages and other publisher material are never included if they are marked as such.
+Reading, searching and making PDFs happen on your Mac. A request goes to the AI only when you create a worksheet.
 
 ## What you need
 
@@ -94,25 +94,14 @@ For OpenRouter, you find the keys at [openrouter.ai/keys](https://openrouter.ai/
 ### 4. Read in your worksheets
 
 1. Click **Collection**, then **Choose folder**.
-2. Under **Origin**, choose where the material comes from:
-
-   | Origin | Meaning | Is it sent to the AI? |
-   |---|---|---|
-   | Made by me | You wrote it yourself. | yes, if you use it as a template |
-   | Open licence (OER) | The licence allows reuse. | yes, if you use it as a template |
-   | Publisher material | Textbook, workbook, bought worksheets | no |
-   | as in uebung.toml | You have not chosen anything. New material counts as publisher material unless a [uebung.toml](#folder-with-uebungtoml) says otherwise. | depends on the file |
-
-   **Important:** Your choice applies to all files in the folder and its subfolders. Keep textbook pages in a separate folder outside it, and read that folder in as "Publisher material". Only material marked as publisher material in a `uebung.toml` always stays that way.
-
-3. If you like, enter **Subject** and **Class**. The worksheets are then only offered as templates there. Write the subject in German as in the list of subjects, so `Mathematik` and not "Mathe" or "Maths". The code `M` also works.
-4. Click **Read in** and check the **Origin** column in the table. If something is wrong, read the file in again with the correct details.
+2. If you like, enter **Subject** and **Class**. The worksheets are then only offered as templates there. Write the subject in German as in the list of subjects, so `Mathematik` and not "Mathe" or "Maths". The code `M` also works. They apply to all files in the folder and its subfolders.
+3. Click **Read in** and check subject and class in the table. If something is wrong, read the file in again with the correct details.
 
 ![Collection with tasks that were read in](bilder/en/3-sammlung.png)
 
-*The picture shows the app in a browser. Its own window also has the button **Choose folder** at the top right. The subfolder with the textbook is protected by a `uebung.toml` here.*
+*The picture shows the app in a browser. Its own window also has the button **Choose folder** at the top right.*
 
-The app splits each file into single tasks. Your files stay where they are and are not changed. If you add or change files later, read the folder in again and choose the origin again. Otherwise new files count as publisher material. Deleted files stay in the collection. To remove them, use `uebung entfernen` in the Terminal, followed by the path of the file or folder.
+The app splits each file into single tasks. Your files stay where they are and are not changed. If you add or change files later, read the folder in again. Deleted files stay in the collection. To remove them, use `uebung entfernen` in the Terminal, followed by the path of the file or folder.
 
 ## Create a worksheet
 
@@ -129,7 +118,6 @@ The app suggests standards from the curriculum and matching tasks from your coll
 ![Suggested standards and templates](bilder/en/5-auswahl.png)
 
 - Move the mouse over a template to see the beginning of its text.
-- Grey templates are publisher material and cannot be ticked.
 - Next to the button you see the estimated and the highest cost of one request.
 - **What is sent?** shows the full text of your request. Only fixed rules for the AI are added to it.
 
@@ -171,7 +159,7 @@ You find earlier worksheets in the app under **Worksheets** on the left, and in 
 
 - **Only this is sent to the AI:** your description, subject, class, levels, number of tasks, the ticked standards and templates, and fixed rules for the AI. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. Everything goes to the service you chose.
 - **Do not write anything about pupils in the description.** Before you create a worksheet, check under **What is sent?** whether the templates contain names. The app does not remove them.
-- **Publisher material** stays on your Mac as long as the origin is correct. Do not choose "Made by me" for a folder that also contains textbook pages.
+- **Copyright:** The app does not check whether you may send a template to an AI. You decide this, for example for pages from a textbook. Only tick what you are allowed to send.
 - **Eden AI:** The app uses Eden AI's EU address and only offers models that Eden AI lists as available in the EU. **OpenRouter:** The app requires providers that, according to OpenRouter, do not store your input for their own purposes. They may be outside the EU.
 - Ask your school whether you may use such a service for work.
 
@@ -195,7 +183,6 @@ If a request could exceed the monthly limit, it is not sent. You can see what yo
 | A file is missing, and there is no message. | The app only reads PDF, Word, PowerPoint and text. It skips other files such as photos or Pages documents. Save Pages documents as PDF. |
 | An old `.ppt` file is not read. | Install [LibreOffice](https://www.libreoffice.org) or save the file as `.pptx`. |
 | My task is not offered as a template. | Check subject and class under **Collection**. The subject must be `Mathematik` or `M`, not "Mathe" or "Maths". Use a word in your description that appears in the task. |
-| A template is grey although I made it. | Under **Collection**, type the path of exactly this file, for example `~/Documents/Mathe/brueche.docx`, and read it in as "Made by me". If it stays grey, a `uebung.toml` in the folder says `herkunft = "verlag"`. Change it there. |
 | "did not accept the key" | Copy the key again. Check that the right service is chosen in the app. |
 | My subject is not in the list. | Some versions exist only as PDF. They cannot be loaded yet. |
 
@@ -209,7 +196,7 @@ Almost everything also works in the Terminal without the window. Only tasks have
 uebung schluessel eden                      # enter the API key
 uebung plan faecher                         # codes and versions of all subjects
 uebung plan laden M --fassung V2            # load the mathematics curriculum
-uebung einlesen ~/Documents/Mathe --herkunft eigen --fach M --klasse 6
+uebung einlesen ~/Documents/Mathe --fach M --klasse 6
 uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 ```
 
@@ -229,7 +216,7 @@ uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 
 ### Folder with uebung.toml
 
-A file called `uebung.toml` in a folder remembers subject, class and origin, and can order several worksheets at once.
+A file called `uebung.toml` in a folder remembers subject and class, and can order several worksheets at once.
 
 ```sh
 uebung vorbereiten ~/Documents/Mathe        # creates the file
@@ -237,12 +224,11 @@ open -e ~/Documents/Mathe/uebung.toml       # opens it so you can fill it in
 uebung los ~/Documents/Mathe                # reads the folder and creates all worksheets
 ```
 
-The new file says `herkunft = "verlag"` (publisher). For your own material, change this to `"eigen"` (own), or none of it is used as a template. A finished file can look like this:
+A finished file can look like this:
 
 ```toml
 fach = "M"                                  # subject
 klasse = "6"                                # class
-herkunft = "eigen"                          # origin: eigen, offen (open licence) or verlag
 
 [[blatt]]                                   # one section for each worksheet
 wunsch = "Bruchrechnung, Thema Fußball"     # what you want
@@ -253,7 +239,7 @@ niveau = "GM"                               # levels
 anzahl = 3                                  # number of tasks
 ```
 
-The details also apply to subfolders. A subfolder can have its own file, for example with `herkunft = "verlag"` for textbook pages. This stays in force even if you read in the whole folder as "Made by me". `uebung los` asks before it sends the request for each worksheet.
+The details also apply to subfolders. A subfolder can have its own file, for example with a different class. `uebung los` asks before it sends the request for each worksheet.
 
 ### Your own layout
 

@@ -40,7 +40,4 @@ def geld(x: float) -> str:
 
 
 def lesebericht(b: Bericht) -> list[str]:
-    zeilen = [txt("{neu} Dateien gelesen, {aufgaben} Aufgaben gefunden, {unveraendert} Dateien unverändert.", neu=b.neu, aufgaben=b.aufgaben, unveraendert=b.unveraendert)]
-    if b.gesperrt:
-        zeilen.append(txt("{zahl} Dateien bleiben Verlagsmaterial, weil es so in uebung.toml steht.", zahl=b.gesperrt))
-    return zeilen
+    return [txt("{neu} Dateien gelesen, {aufgaben} Aufgaben gefunden, {unveraendert} Dateien unverändert.", neu=b.neu, aufgaben=b.aufgaben, unveraendert=b.unveraendert)]

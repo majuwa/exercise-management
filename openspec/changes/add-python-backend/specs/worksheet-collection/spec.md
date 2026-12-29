@@ -13,19 +13,19 @@ The system SHALL read PDF, DOCX, DOC, PPTX, PPT, Markdown and text files from gi
 - **WHEN** the same folder is read again
 - **THEN** unchanged files are skipped and changed files replace their old tasks
 
-### Requirement: Keep publisher material local
-The system SHALL treat files as publisher material unless marked otherwise and SHALL NOT send their text to a model. A publisher mark in `uebung.toml` SHALL win over an origin given for a whole folder.
+### Requirement: Leave the choice of templates to the teacher
+The system SHALL allow every task in the collection as a template, whatever its source, and SHALL show the chosen templates before sending.
 
-#### Scenario: Unmarked files match a request
-- **WHEN** only unmarked tasks match a request
-- **THEN** none of them is sent and the system says how many were left out
+#### Scenario: Matching tasks
+- **WHEN** tasks in the collection match a request
+- **THEN** the best ones are chosen as templates, and the teacher can replace them or cancel before anything is sent
 
 ### Requirement: Settings file in a folder
-The system SHALL read subject, class and origin from `uebung.toml` in a worksheet folder, let subfolders override them, and create every worksheet listed in the file with one command.
+The system SHALL read subject and class from `uebung.toml` in a worksheet folder, let subfolders override them, and create every worksheet listed in the file with one command.
 
-#### Scenario: Subfolder with textbook pages
-- **WHEN** a folder is marked as own material and a subfolder as publisher material
-- **THEN** only tasks from outside the subfolder can be sent
+#### Scenario: Subfolder with its own file
+- **WHEN** a folder is set to class 6 and a subfolder to class 7
+- **THEN** tasks from the subfolder are only offered for class 7
 
 #### Scenario: Mistake in the file
 - **WHEN** the file contains an unknown or missing setting

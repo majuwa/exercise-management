@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field, field_validator
 
 Niveau = Literal["G", "M", "E"]
 NIVEAUS: tuple[Niveau, ...] = ("G", "M", "E")
-Herkunft = Literal["eigen", "offen", "verlag"]
 Anbieter = Literal["eden", "openrouter"]
 
 

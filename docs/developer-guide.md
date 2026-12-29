@@ -34,9 +34,8 @@ On Linux, start the real app with `uv run uebung start --browser`, unless GTK or
 
 1. **One paid call per worksheet.** Everything that can be done locally is: reading files, search, checking results, typesetting. All levels come from one request. A second call happens only for missing tasks, and only once.
 2. **Show before sending.** The teacher first sees the text of the request and its price. The prepared request is an object (`Vorhaben`). Its text is sent unchanged, together with the fixed rules and the JSON schema. A follow-up for missing tasks is sent without asking and is not part of the price shown, but the monthly limit is checked again.
-3. **Publisher material never leaves the computer.** Unmarked files count as publisher material. Forgetting to mark a file is therefore safe. The order is: `verlag` in the nearest `uebung.toml`, then the origin given when reading, then the nearest `uebung.toml`, then the stored value, then `verlag`.
-4. **The model returns data, not a document.** It fills a JSON schema with tasks and solutions. Our layout turns it into a PDF. That keeps answers short, lets teachers edit single tasks and lets schools change the look.
-5. **Do not trust the answer.** Each task is validated, simple arithmetic is recalculated with exact fractions, and unknown formulas are shown as text instead of being guessed. A wrong result is reported in the interface and on the solution sheet, but does not block anything. The teacher decides.
+3. **The model returns data, not a document.** It fills a JSON schema with tasks and solutions. Our layout turns it into a PDF. That keeps answers short, lets teachers edit single tasks and lets schools change the look.
+4. **Do not trust the answer.** Each task is validated, simple arithmetic is recalculated with exact fractions, and unknown formulas are shown as text instead of being guessed. A wrong result is reported in the interface and on the solution sheet, but does not block anything. The teacher decides.
 
 The reasons for the chosen tools (Typst, NiceGUI, local search) and the rejected alternatives are in the [design document](../openspec/changes/add-python-backend/design.md).
 
@@ -132,7 +131,7 @@ sequenceDiagram
 | `~/Unterricht/bildungsplan/importiert/` | Loaded curricula as JSON |
 | `~/Unterricht/layouts/<name>/` | Custom layouts |
 | Data folder: `einstellungen.json` | Settings |
-| Data folder: `sammlung.sqlite` | Text of the tasks with path, checksum, origin, subject and class |
+| Data folder: `sammlung.sqlite` | Text of the tasks with path, checksum, subject and class |
 | Data folder: `speicher/` | Finished worksheets by hash of provider, model and request text. Incomplete ones are not stored. |
 | Data folder: `kosten.jsonl` | One line per paid call |
 | Keychain, service `uebungsblatt` | API keys |
@@ -148,7 +147,7 @@ The data folder is `~/Library/Application Support/uebungsblatt-cli` on a Mac and
 
 Keep these when you change something:
 
-- `plane` refuses tasks marked `verlag`, whoever calls it. Do not rely on the interface to filter them.
+- Only tasks chosen as templates are sent, and the interface shows them first. The app does not judge copyright; the teacher does.
 - Text from files or the model reaches Typst only as data in `daten.json`. Formulas pass through `latex_nach_typst`, which rejects everything it does not know, because its result is evaluated.
 - The window is a local web page. It listens on `127.0.0.1` only, refuses other host names and opens only with a random key created at each start.
 - Eden AI is called at its EU address, and only models with an EU region are offered. OpenRouter requests carry `data_collection: deny`.
@@ -233,7 +232,6 @@ Restart the demo and add `en` to the last command for the English pictures.
 | `f`, `l` in `Item` | question (Frage), solution (Lösung) |
 | Fehler | expected error with a message for the user |
 | `grenze` | limit of output tokens |
-| Herkunft: eigen, offen, verlag | origin: own, open licence, publisher |
 | Lücke, Zeilen | gap to fill in (`___`), writing lines |
 | Niveau G, M, E | level: basic, middle, advanced |
 | `plane`, `schaetze`, `frage`, `setze` | plan, estimate the price, ask the model, typeset |

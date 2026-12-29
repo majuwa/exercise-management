@@ -20,7 +20,7 @@ So entsteht ein Arbeitsblatt:
 4. **Erzeugen:** Die KI schreibt neue Aufgaben mit Lösungen. Deine Aufgaben dienen ihr als Vorbild.
 5. **Prüfen:** Du siehst dir das Blatt an, verbesserst einzelne Aufgaben und druckst die PDFs.
 
-Einlesen, Suchen und PDFs laufen auf deinem Mac. Nur beim Erzeugen geht eine Anfrage an die KI. Schulbuchseiten und anderes Verlagsmaterial werden nie mitgeschickt, wenn sie so gekennzeichnet sind.
+Einlesen, Suchen und PDFs laufen auf deinem Mac. Nur beim Erzeugen geht eine Anfrage an die KI.
 
 ## Das brauchst du
 
@@ -90,25 +90,14 @@ Bei OpenRouter findest du die Schlüssel unter [openrouter.ai/keys](https://open
 ### 3. Arbeitsblätter einlesen
 
 1. Klicke auf **Sammlung** und dann auf **Ordner wählen**.
-2. Wähle bei **Herkunft**, woher das Material stammt:
-
-   | Herkunft | Bedeutung | Geht an die KI? |
-   |---|---|---|
-   | Selbst erstellt | Du hast es selbst geschrieben. | ja, wenn du es als Vorlage nutzt |
-   | Freie Lizenz (OER) | Die Lizenz erlaubt die Weiterverwendung. | ja, wenn du es als Vorlage nutzt |
-   | Verlagsmaterial | Schulbuch, Arbeitsheft, gekaufte Blätter | nein |
-   | wie in uebung.toml | Du hast nichts ausgewählt. Neues Material gilt als Verlagsmaterial, außer eine [uebung.toml](#ordner-mit-uebungtoml) sagt etwas anderes. | je nach Datei |
-
-   **Achtung:** Die Auswahl gilt für alle Dateien im Ordner und in seinen Unterordnern. Lege Schulbuchseiten deshalb in einen eigenen Ordner außerhalb und lies ihn als Verlagsmaterial ein. Nur was in einer `uebung.toml` als Verlagsmaterial steht, bleibt es immer.
-
-3. Trage, wenn du magst, Fach und Klasse ein. Dann tauchen die Blätter nur dort als Vorlage auf. Schreibe das Fach wie in der Fächerliste, also `Mathematik` und nicht „Mathe“. Das Kürzel `M` geht auch.
-4. Klicke auf **Einlesen** und prüfe in der Tabelle die Spalte **Herkunft**. Stimmt etwas nicht, lies die Datei mit den richtigen Angaben noch einmal ein.
+2. Trage, wenn du magst, Fach und Klasse ein. Dann tauchen die Blätter nur dort als Vorlage auf. Schreibe das Fach wie in der Fächerliste, also `Mathematik` und nicht „Mathe“. Das Kürzel `M` geht auch. Die Angaben gelten für alle Dateien im Ordner und in seinen Unterordnern.
+3. Klicke auf **Einlesen** und prüfe in der Tabelle Fach und Klasse. Stimmt etwas nicht, lies die Datei mit den richtigen Angaben noch einmal ein.
 
 ![Sammlung mit eingelesenen Aufgaben](bilder/3-sammlung.png)
 
-*Das Bild zeigt die App im Browser. Im eigenen Fenster steht oben rechts zusätzlich der Knopf **Ordner wählen**. Der Unterordner mit dem Schulbuch ist hier durch eine `uebung.toml` geschützt.*
+*Das Bild zeigt die App im Browser. Im eigenen Fenster steht oben rechts zusätzlich der Knopf **Ordner wählen**.*
 
-Die App teilt jede Datei in einzelne Aufgaben. Deine Dateien bleiben, wo sie sind, und werden nicht verändert. Hast du später Dateien ergänzt oder geändert, lies den Ordner noch einmal ein und wähle dabei wieder die Herkunft, sonst gelten neue Dateien als Verlagsmaterial. Gelöschte Dateien bleiben in der Sammlung. Du entfernst sie im Terminal mit `uebung entfernen` und dem Pfad der Datei oder des Ordners.
+Die App teilt jede Datei in einzelne Aufgaben. Deine Dateien bleiben, wo sie sind, und werden nicht verändert. Hast du später Dateien ergänzt oder geändert, lies den Ordner noch einmal ein. Gelöschte Dateien bleiben in der Sammlung. Du entfernst sie im Terminal mit `uebung entfernen` und dem Pfad der Datei oder des Ordners.
 
 ## Ein Arbeitsblatt erstellen
 
@@ -125,7 +114,6 @@ Die App schlägt Standards aus dem Bildungsplan und passende Aufgaben aus deiner
 ![Vorgeschlagene Standards und Vorlagen](bilder/5-auswahl.png)
 
 - Fährst du mit der Maus über eine Vorlage, siehst du den Anfang ihres Textes.
-- Graue Vorlagen sind Verlagsmaterial und lassen sich nicht ankreuzen.
 - Neben dem Knopf stehen die geschätzten und die höchsten Kosten für eine Anfrage.
 - Unter **Was wird gesendet?** steht deine Anfrage im vollen Wortlaut. Dazu kommen nur noch feste Regeln für die KI.
 
@@ -167,7 +155,7 @@ Frühere Blätter findest du in der App links unter **Arbeitsblätter** und im F
 
 - **An die KI gehen nur:** dein Wunsch, Fach, Klasse, Niveaus, Zahl der Aufgaben, die angekreuzten Standards und Vorlagen und feste Regeln für die KI. Fragt die App wegen fehlender Aufgaben noch einmal nach, sendet sie auch die Titel der schon fertigen Aufgaben. Alles geht an den Dienst, den du gewählt hast.
 - **Schreibe nichts über Schülerinnen und Schüler in den Wunsch.** Sieh vor dem Erzeugen unter **Was wird gesendet?** nach, ob in den Vorlagen Namen stehen. Die App entfernt sie nicht.
-- **Verlagsmaterial** bleibt auf deinem Mac, solange die Herkunft stimmt. Wähle „Selbst erstellt“ nicht für einen Ordner, in dem auch Schulbuchseiten liegen.
+- **Urheberrecht:** Die App prüft nicht, ob du eine Vorlage an eine KI senden darfst. Das entscheidest du, zum Beispiel bei Seiten aus einem Schulbuch. Kreuze nur an, was du senden darfst.
 - **Eden AI:** Die App nutzt die EU-Adresse von Eden AI und bietet nur Modelle an, die es laut Eden AI in der EU gibt. **OpenRouter:** Die App verlangt Anbieter, die Eingaben laut OpenRouter nicht für eigene Zwecke speichern. Das kann auch außerhalb der EU sein.
 - Kläre mit deiner Schule, ob du einen solchen Dienst dienstlich nutzen darfst.
 
@@ -191,7 +179,6 @@ Könnte eine Anfrage die Monatsgrenze überschreiten, wird sie nicht gesendet. D
 | Eine Datei fehlt, und es kommt keine Meldung. | Die App liest nur PDF, Word, PowerPoint und Text. Andere Dateien wie Fotos oder Pages übergeht sie. Speichere Pages-Dateien als PDF. |
 | Eine alte `.ppt`-Datei wird nicht gelesen. | Installiere [LibreOffice](https://www.libreoffice.org) oder speichere die Datei als `.pptx`. |
 | Meine Aufgabe erscheint nicht als Vorlage. | Prüfe unter **Sammlung** Fach und Klasse. Beim Fach muss `Mathematik` oder `M` stehen, nicht „Mathe“. Nenne im Wunsch ein Wort, das in der Aufgabe vorkommt. |
-| Eine Vorlage ist grau, obwohl sie von mir ist. | Tippe unter **Sammlung** genau diese Datei ein, zum Beispiel `~/Documents/Mathe/brueche.docx`, und lies sie als „Selbst erstellt“ ein. Bleibt sie grau, steht in einer `uebung.toml` im Ordner `herkunft = "verlag"`. Ändere das dort. |
 | „hat den Schlüssel nicht angenommen“ | Kopiere den Schlüssel noch einmal. Prüfe, ob in der App der richtige Dienst gewählt ist. |
 | Mein Fach fehlt in der Liste. | Manche Fassungen gibt es nur als PDF. Sie lassen sich noch nicht laden. |
 
@@ -205,7 +192,7 @@ Fast alles geht auch ohne Fenster im Terminal. Nur Aufgaben änderst du dort von
 uebung schluessel eden                      # API-Schlüssel eingeben
 uebung plan faecher                         # Kürzel und Fassungen aller Fächer
 uebung plan laden M --fassung V2            # Bildungsplan Mathematik laden
-uebung einlesen ~/Documents/Mathe --herkunft eigen --fach M --klasse 6
+uebung einlesen ~/Documents/Mathe --fach M --klasse 6
 uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 ```
 
@@ -225,7 +212,7 @@ uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 
 ### Ordner mit uebung.toml
 
-Eine Datei `uebung.toml` im Ordner merkt sich Fach, Klasse und Herkunft und kann gleich mehrere Blätter bestellen.
+Eine Datei `uebung.toml` im Ordner merkt sich Fach und Klasse und kann gleich mehrere Blätter bestellen.
 
 ```sh
 uebung vorbereiten ~/Documents/Mathe        # legt die Datei an
@@ -233,12 +220,11 @@ open -e ~/Documents/Mathe/uebung.toml       # öffnet sie zum Ausfüllen
 uebung los ~/Documents/Mathe                # liest den Ordner ein und erzeugt alle Blätter
 ```
 
-In der neuen Datei steht `herkunft = "verlag"`. Ändere das für eigenes Material in `"eigen"`, sonst dient nichts davon als Vorlage. Ausgefüllt sieht sie zum Beispiel so aus:
+Ausgefüllt sieht sie zum Beispiel so aus:
 
 ```toml
 fach = "M"
 klasse = "6"
-herkunft = "eigen"
 
 [[blatt]]
 wunsch = "Bruchrechnung, Thema Fußball"
@@ -249,7 +235,7 @@ niveau = "GM"
 anzahl = 3
 ```
 
-Die Angaben gelten auch für Unterordner. Ein Unterordner kann eine eigene Datei haben, zum Beispiel mit `herkunft = "verlag"` für Seiten aus dem Schulbuch. Das bleibt auch dann so, wenn du beim Einlesen des ganzen Ordners „Selbst erstellt“ wählst. Vor jedem Blatt fragt `uebung los`, ob es die Anfrage senden soll.
+Die Angaben gelten auch für Unterordner. Ein Unterordner kann eine eigene Datei haben, zum Beispiel mit einer anderen Klasse. Vor jedem Blatt fragt `uebung los`, ob es die Anfrage senden soll.
 
 ### Eigenes Layout
 
