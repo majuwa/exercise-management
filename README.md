@@ -1,19 +1,19 @@
 # Übungsblatt
 
-Erstellt für Lehrkräfte an Gemeinschaftsschulen in Baden-Württemberg neue Arbeitsblätter aus vorhandenen Arbeitsblättern und dem Bildungsplan, als PDF für die Niveaus G, M und E mit getrennten Lösungen.
+Creates new worksheets for teachers at Gemeinschaftsschulen in Baden-Württemberg from their existing worksheets and the state curriculum (Bildungsplan). The result is a PDF for each of the levels G, M and E, with separate solutions.
 
-- **[Handbuch](docs/handbuch.md)** für Lehrkräfte: installieren, einrichten, Arbeitsblätter erstellen, mit Bildern ([English version](docs/user-guide.md))
-- **[Developer guide](docs/developer-guide.md)** (Englisch): Aufbau, Ideen, Tests
+- **User guide** with pictures: [English](docs/user-guide.md) · [Deutsch](docs/handbuch.md)
+- **[Developer guide](docs/developer-guide.md):** architecture, ideas, tests
 
-![Vorschau eines Arbeitsblatts](docs/bilder/6-vorschau.png)
+![Preview of a worksheet](docs/bilder/en/6-vorschau.png)
 
-Der Code ist in Python geschrieben und liegt in `backend/`. Mit einer echten KI wurde sie noch nicht erprobt, siehe [Known limits](docs/developer-guide.md#known-limits).
+The app shows its texts in German or English. The worksheets are in German.
 
-## Spec-driven workflow (OpenSpec)
+## Development
 
-Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) before they are implemented.
+The code is written in Python and is in [`backend/`](backend/README.md). The quality of the tasks with a real AI has not been tested, see [Known limits](docs/developer-guide.md#known-limits).
 
-Install the CLI (needs Node.js 22.20 or newer):
+New features and changed behaviour are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) before they are implemented. It needs Node.js 22.20 or newer:
 
 ```sh
 npm install -g @fission-ai/openspec@2.4.2

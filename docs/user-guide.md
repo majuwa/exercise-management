@@ -6,11 +6,23 @@
 
 The app starts in German. You switch it to English in the [first step of the setup](#1-switch-to-english). The worksheets and the commands for the Terminal stay in German.
 
-**Contents:** [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
+**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
 
 > **Check every worksheet before you use it.** An AI writes the tasks and solutions, and it makes mistakes. The app only recalculates simple arithmetic itself.
 >
-> The app is new and has only been tested with a simulated AI. How good the tasks are and what they really cost remains to be seen. Start with a small amount of credit.
+> The app has only been tested with a simulated AI. How good the tasks are and what they really cost is unknown. Start with a small amount of credit.
+
+## Overview
+
+This is how a worksheet is made:
+
+1. **Collection:** The app reads your worksheets and splits them into single tasks.
+2. **Request:** You write what you want and choose subject, class and levels.
+3. **Selection:** The app looks for matching standards in the curriculum and similar tasks in your collection. You see the price and change the selection if something does not fit.
+4. **Creation:** The AI writes new tasks with solutions. Your tasks serve as examples.
+5. **Checking:** You look at the worksheet, improve single tasks and print the PDFs.
+
+Reading, searching and making PDFs happen on your Mac. A request goes to the AI only when you create a worksheet. Textbook pages and other publisher material are never included if they are marked as such.
 
 ## What you need
 

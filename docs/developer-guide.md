@@ -209,11 +209,11 @@ Restart the demo and add `en` to the last command for the English pictures.
 
 ## Known limits
 
-- No call with a real key has been made yet, so quality and true cost are unknown. Tests use a simulated provider. For a first call, set a low limit at the provider and with `uebung einstellen --limit 1`, look at the request with `uebung neu … --vorschau`, then compare the cost shown with the provider's own figures.
+- No call with a real key has been made, so quality and true cost are unknown. Tests use a simulated provider. For a first call, set a low limit at the provider and with `uebung einstellen --limit 1`, look at the request with `uebung neu … --vorschau`, then compare the cost shown with the provider's own figures.
 - Reading and search have been tested with small sample files, not with a teacher's real collection.
 - Scans, images and drawings are not read.
 - Curriculum versions that exist only as PDF cannot be loaded. The import depends on the structure of the ministry's website.
-- There is no Mac app bundle and no Canva import yet.
+- There is no Mac app bundle and no Canva import.
 
 ## Glossary
 

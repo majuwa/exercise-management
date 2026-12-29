@@ -4,11 +4,23 @@
 
 Mit „Übungsblatt“ erstellst du neue Arbeitsblätter aus deinen vorhandenen Arbeitsblättern und dem Bildungsplan Baden-Württemberg. Du beschreibst, was entstehen soll, und bekommst je ein PDF für die Niveaus G, M und E und ein PDF mit allen Lösungen.
 
-**Inhalt:** [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)
+**Inhalt:** [Überblick](#überblick) · [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)
 
 > **Prüfe jedes Blatt vor dem Einsatz.** Die Aufgaben und Lösungen schreibt eine KI, und sie macht Fehler. Die App rechnet nur einfache Rechenaufgaben selbst nach.
 >
-> Die App ist neu und wurde bisher nur mit einer nachgestellten KI getestet. Wie gut die Aufgaben werden und was sie wirklich kosten, muss sich noch zeigen. Beginne mit einem kleinen Guthaben.
+> Die App ist nur mit einer nachgestellten KI getestet. Wie gut die Aufgaben werden und was sie wirklich kosten, ist offen. Beginne mit einem kleinen Guthaben.
+
+## Überblick
+
+So entsteht ein Arbeitsblatt:
+
+1. **Sammlung:** Die App liest deine Arbeitsblätter ein und teilt sie in einzelne Aufgaben.
+2. **Wunsch:** Du schreibst, was entstehen soll, und wählst Fach, Klasse und Niveaus.
+3. **Auswahl:** Die App sucht dazu Standards aus dem Bildungsplan und ähnliche Aufgaben aus deiner Sammlung. Du siehst den Preis und änderst die Auswahl, wenn etwas nicht passt.
+4. **Erzeugen:** Die KI schreibt neue Aufgaben mit Lösungen. Deine Aufgaben dienen ihr als Vorbild.
+5. **Prüfen:** Du siehst dir das Blatt an, verbesserst einzelne Aufgaben und druckst die PDFs.
+
+Einlesen, Suchen und PDFs laufen auf deinem Mac. Nur beim Erzeugen geht eine Anfrage an die KI. Schulbuchseiten und anderes Verlagsmaterial werden nie mitgeschickt, wenn sie so gekennzeichnet sind.
 
 ## Das brauchst du
 
