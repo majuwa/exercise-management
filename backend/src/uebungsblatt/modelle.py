@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Niveau = Literal["G", "M", "E"]
 NIVEAUS: tuple[Niveau, ...] = ("G", "M", "E")
@@ -86,3 +86,44 @@ class Blatt(BaseModel):
     vorlagen: list[str] = []
     aufgaben: list[Aufgabe]
     erstellt: str
+
+
+FolienArt = Literal["frage", "erklaerung", "beispiel", "aufgaben", "merke"]
+
+
+class Folie(BaseModel):
+    """Eine Folie mit Punkten oder, bei der Art „aufgaben“, mit Aufgaben je Niveau; dann sind die Punkte die Arbeitsanweisung."""
+
+    art: FolienArt
+    titel: str = Field(min_length=1)
+    punkte: list[str] = []
+    aufgaben: dict[Niveau, list[Item]] = {}
+    notiz: str = ""
+
+    @field_validator("punkte")
+    @classmethod
+    def ohne_leere(cls, v: list[str]) -> list[str]:
+        return [p.strip() for p in v if p.strip()]
+
+    @model_validator(mode="after")
+    def hat_inhalt(self) -> "Folie":
+        if self.art == "aufgaben" and not (self.aufgaben and all(self.aufgaben.values())):
+            raise ValueError("ohne Aufgaben")
+        if self.art != "aufgaben" and not self.punkte:
+            raise ValueError("ohne Text")
+        return self
+
+
+class Foliensatz(BaseModel):
+    titel: str
+    fach: str
+    klasse: str
+    niveaus: list[Niveau]
+    wunsch: str
+    standards: list[Bezug]
+    vorlagen: list[str] = []
+    folien: list[Folie]
+    erstellt: str
+    # Zuletzt geschriebene PowerPoint-Datei. Weicht die Prüfsumme ab, hat die Lehrkraft die Datei selbst geändert.
+    pptx: str = "Folien.pptx"
+    pptx_summe: str = ""

@@ -22,6 +22,11 @@ def aufgabe(titel: str, niveaus: str = "GME") -> dict:
         n: {"zusatz": "", "items": [{"f": r"$\frac{1}{4}+\frac{1}{4}=$ ___", "l": r"$\frac{1}{2}$"}, {"f": "3 + 4 =", "l": "7"}]} for n in niveaus}}
 
 
+def folie(titel: str, art: str = "erklaerung", niveaus: str = "GME", **rest) -> dict:
+    aufgaben = [{"niveau": n, "f": f, "l": lo} for n in niveaus for f, lo in ((r"$\frac{1}{4}+\frac{1}{4}=$", r"$\frac{1}{2}$"), ("3 + 4 =", "7"))]
+    return {"art": art, "titel": titel, "punkte": [r"Die Hälfte ist $\frac{1}{2}$."], "aufgaben": aufgaben if art == "aufgaben" else [], "notiz": f"Notiz zu {titel}"} | rest
+
+
 class FalscherAnbieter:
     """Beantwortet Anfragen wie Eden AI und merkt sich, was gesendet wurde."""
 
@@ -36,7 +41,7 @@ class FalscherAnbieter:
         a = self.antworten.pop(0)
         if isinstance(a, int):
             return httpx.Response(a)
-        text = a if isinstance(a, str) else json.dumps({"titel": "Brüche im Stadion", "aufgaben": a})
+        text = a if isinstance(a, str) else json.dumps({"titel": "Brüche im Stadion", "folien" if a and "art" in a[0] else "aufgaben": a})
         return httpx.Response(200, json={"choices": [{"message": {"content": text}}], "usage": {"prompt_tokens": 1000, "completion_tokens": 500}})
 
 

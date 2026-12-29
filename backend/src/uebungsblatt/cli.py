@@ -11,7 +11,9 @@ from pydantic import ValidationError
 
 from . import auftrag, bildungsplan, dienst, erzeugen, satz
 from . import einstellungen as ein
-from .modelle import NIVEAUS, Anbieter, Blatt, Fehler
+from . import folien as folienseiten
+from .ki import FOLIEN, Zugang
+from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Foliensatz
 from .texte import geld, lesebericht, setze_sprache, txt
 
 app = typer.Typer(help="Neue Arbeitsblätter aus eigenen Arbeitsblättern und dem Bildungsplan.", no_args_is_help=True, pretty_exceptions_enable=False, add_completion=False)
@@ -131,7 +133,12 @@ def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int]
     zugang = dienst.zugang(e, mit_schluessel=not vorschau)
     v = erzeugen.plane(e, zugang, a.wunsch, fach=a.fach or "", klasse=a.klasse or "", niveaus=auftrag.lies_niveaus(a.niveau), anzahl=a.anzahl,
                       vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None)
+    if erg := _frage_und_erstelle(e, v, zugang, layout, vorschau, ja, frisch):
+        _pruefhinweis(erg.werk)
 
+
+def _frage_und_erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, zugang: Zugang, layout: str | None, vorschau: bool, ja: bool, frisch: bool) -> erzeugen.Ergebnis | None:
+    """Zeigt Auswahl und Preis und erzeugt nach der Rückfrage. None, wenn nichts gesendet wurde."""
     typer.secho(txt("Standards"), bold=True)
     for s in v.inhalt.standards:
         typer.echo(f"  {s.bezug}  {next(iter(s.texte.values()))}")
@@ -145,17 +152,43 @@ def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int]
     typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id, name=zugang.name))
     if vorschau:
         typer.echo("\n" + v.anfrage)
-        return
+        return None
     if not ja and not typer.confirm(txt("Senden?"), default=True):
         typer.echo(txt("Nicht gesendet."))
-        return
+        return None
 
     erg, ordner = dienst.erstelle(e, v, zugang, layout, frisch)
     typer.secho(txt("Fertig: {ordner}", ordner=ordner), fg="green")
-    typer.echo(txt("Aus dem Speicher, ohne neue Kosten. Mit --frisch entsteht ein neues Blatt.") if erg.aus_speicher else txt("Kosten: {etwa}{kosten}", etwa=txt("etwa ") if erg.geschaetzt else "", kosten=geld(erg.kosten)))
+    typer.echo(txt("Aus dem Speicher, ohne neue Kosten. Mit --frisch wird neu erzeugt.") if erg.aus_speicher else txt("Kosten: {etwa}{kosten}", etwa=txt("etwa ") if erg.geschaetzt else "", kosten=geld(erg.kosten)))
     if erg.fehlend:
-        typer.secho(txt("{fehlend} Aufgaben waren unvollständig und fehlen.", fehlend=erg.fehlend), fg="yellow")
-    _pruefhinweis(erg.blatt)
+        text = txt("{fehlend} Folien waren unvollständig und fehlen.", fehlend=erg.fehlend) if v.art is FOLIEN else txt("{fehlend} Aufgaben waren unvollständig und fehlen.", fehlend=erg.fehlend)
+        typer.secho(text, fg="yellow")
+    return erg
+
+
+@app.command()
+@meldet
+def folien(
+    wunsch: Annotated[str, typer.Argument(help="Worum geht es in der Stunde? Bitte keine Angaben über Schülerinnen und Schüler.")],
+    fach: Fach,
+    klasse: Klasse = "",
+    niveaus: Annotated[str, typer.Option("--niveau", "-n", help="z. B. GME oder G")] = "GME",
+    anzahl: Annotated[int, typer.Option("--anzahl", "-a", min=4, max=15, help="ohne Titel- und Lösungsfolien")] = 8,
+    vorlagen: Annotated[int, typer.Option(min=0, max=10, help="höchstens so viele Aufgaben automatisch als Vorlage verwenden")] = 3,
+    aufgabe: Annotated[list[int] | None, typer.Option(help="bestimmte Aufgabe aus der Sammlung verwenden (Nummer, mehrfach möglich)")] = None,
+    standard: Annotated[list[str] | None, typer.Option(help="bestimmten Standard verwenden, z. B. \"3.1.1 (16)\" (mehrfach möglich)")] = None,
+    vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")] = False,
+    ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
+    frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
+):
+    """Folien für eine Unterrichtsstunde erzeugen, als PowerPoint und PDF."""
+    e = ein.lade()
+    a = _auftrag(wunsch=wunsch, niveau=niveaus)
+    zugang = dienst.zugang(e, mit_schluessel=not vorschau)
+    v = erzeugen.plane(e, zugang, a.wunsch, fach=fach, klasse=klasse, niveaus=auftrag.lies_niveaus(a.niveau), anzahl=anzahl,
+                       vorlagen=vorlagen, aufgaben=aufgabe or None, standards=standard or None, art=FOLIEN)
+    if erg := _frage_und_erstelle(e, v, zugang, None, vorschau, ja, frisch):
+        _folienhinweis(erg.werk)
 
 
 @app.command()
@@ -213,12 +246,24 @@ def _pruefhinweis(b: Blatt) -> None:
     typer.echo(txt("Bitte alle Aufgaben und Lösungen vor dem Einsatz prüfen. Ändern: blatt.json bearbeiten, dann „uebung pdf ORDNER“."))
 
 
+def _folienhinweis(s: Foliensatz) -> None:
+    for f in folienseiten.falsche_ergebnisse(s):
+        typer.secho(txt("Ergebnis stimmt nicht: {f}", f=f), fg="red")
+    typer.echo(txt("Bitte alle Folien vor dem Einsatz prüfen. Ändern: in PowerPoint oder im Fenster der App."))
+
+
 @app.command()
 @meldet
-def pdf(ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts")], layout: Annotated[str | None, typer.Option("--layout", "-l")] = None):
+def pdf(ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts oder von Folien")], layout: Annotated[str | None, typer.Option("--layout", "-l")] = None):
     """PDFs neu setzen, zum Beispiel nach Änderungen oder mit einem anderen Layout. Kostet nichts."""
     e = ein.lade()
-    datei = ordner / "blatt.json" if ordner.is_dir() else ordner
+    if (ordner / erzeugen.FOLIENDATEI).is_file():
+        s = erzeugen.lies_folien(ordner / erzeugen.FOLIENDATEI)
+        typer.echo(dienst.speichere_folien(ordner, s))
+        typer.echo(ordner / "Folien.pdf")
+        _folienhinweis(s)
+        return
+    datei = ordner / erzeugen.BLATTDATEI if ordner.is_dir() else ordner
     b = erzeugen.lies_blatt(datei)
     for p in satz.setze(b, datei.parent, e.pfad, layout or e.layout):
         typer.echo(p)

@@ -1,13 +1,13 @@
 # Übungsblatt
 
-Creates new worksheets for teachers at Gemeinschaftsschulen in Baden-Württemberg from their existing worksheets and the state curriculum (Bildungsplan). The result is a PDF for each of the levels G, M and E, with separate solutions.
+Creates new worksheets for teachers at Gemeinschaftsschulen in Baden-Württemberg from their existing worksheets and the state curriculum (Bildungsplan). The result is a PDF for each of the levels G, M and E, with separate solutions. It also creates slides for a lesson, as an editable PowerPoint file and a PDF.
 
 - **User guide** with pictures: [English](docs/user-guide.md) · [Deutsch](docs/handbuch.md)
 - **[Developer guide](docs/developer-guide.md):** architecture, ideas, tests
 
 ![Preview of a worksheet](docs/bilder/en/6-vorschau.png)
 
-The app shows its texts in German or English. The worksheets are in German.
+The app shows its texts in German or English. The worksheets and slides are in German.
 
 ## Development
 

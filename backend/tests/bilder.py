@@ -80,6 +80,18 @@ def nimm_auf(p: Page) -> None:
     p.get_by_text(re.compile("Drei Unterstriche|Three underscores")).wait_for()
     bild("7-bearbeiten")
 
+    p.get_by_role("button", name=text("Abbrechen"), exact=True).click()
+    reiter("Neues Blatt")
+    knopf("Folien")
+    p.get_by_label(text("Was soll entstehen?")).fill("Brüche addieren")
+    p.get_by_label(text("Folien"), exact=True).last.fill("5")
+    p.get_by_role("button", name=text("Passendes suchen")).click()
+    p.get_by_text(re.compile("^(Etwa|About) ")).wait_for()
+    p.get_by_role("button", name=text("Folien erzeugen")).click()
+    p.wait_for_function("document.querySelectorAll('.q-img__image').length > 5")
+    p.wait_for_function("!document.querySelector('.q-notification')")
+    bild("8-folien")
+
 
 if __name__ == "__main__":
     with sync_playwright() as pw:

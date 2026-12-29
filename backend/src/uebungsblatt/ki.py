@@ -2,13 +2,14 @@
 
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
 from pydantic import ValidationError
 
-from .modelle import NIVEAUS, Anbieter, Aufgabe, Bezug, Fehler, Niveau
+from .modelle import NIVEAUS, Anbieter, Aufgabe, Bezug, Fehler, Folie, Niveau
 from .texte import txt
 
 ANBIETER: dict[str, tuple[str, str]] = {
@@ -25,6 +26,16 @@ REGELN = """Du schreibst Übungsaufgaben für die Sekundarstufe I in Baden-Würt
 - Vorlagen zeigen Art und Stil. Neue Zahlen, Namen und Kontexte verwenden, nichts abschreiben.
 - Rechne jede Lösung nach. Nichts verlangen, was ein Bild braucht, das nicht da ist."""
 
+REGELN_FOLIEN = """Du schreibst Folien für eine Unterrichtsstunde der Sekundarstufe I in Baden-Württemberg. Antworte nur mit JSON nach Schema, auf Deutsch (Fremdsprachenunterricht: Inhalt in der Fremdsprache).
+- Ablauf: art "frage" (Einstieg, der neugierig macht), "erklaerung", "beispiel" (ein Schritt je Punkt), "aufgaben" (mindestens eine Folie), zuletzt "merke". Die Folien bauen aufeinander auf und passen zu den Standards.
+- titel: kurz, ohne Formeln. punkte: 1 bis 5, je höchstens 90 Zeichen, für die Klasse formuliert.
+- Nur bei "aufgaben": punkte ist eine kurze Arbeitsanweisung, aufgaben enthält 2 bis 4 kurze Aufgaben je Niveau (G grundlegend, M mittel, E erweitert). f = Frage oder Term, l = vollständige, richtige Lösung. Sonst ist aufgaben leer.
+- Keine Lösungen auf Frage- und Aufgabenfolien; Lösungsfolien und Titelfolie entstehen von selbst.
+- notiz: ein bis zwei Sätze für die Lehrkraft, z. B. Zeit, Sozialform, typische Fehler.
+- Formeln als LaTeX zwischen $...$, Lücken als ___. Dezimalkomma in Formeln als {,}. Sonst reiner Text, kein Markdown, keine Aufzählungszeichen.
+- Vorlagen zeigen Art und Stil. Neue Zahlen, Namen und Kontexte verwenden, nichts abschreiben.
+- Rechne jede Lösung nach. Nichts verlangen, was ein Bild braucht."""
+
 
 @dataclass
 class Inhalt:
@@ -37,7 +48,7 @@ class Inhalt:
     vorlagen: list[str] = field(default_factory=list)
 
 
-def schreibe_anfrage(i: Inhalt) -> str:
+def schreibe_anfrage(i: Inhalt, art: "Art | None" = None) -> str:
     kopf = ", ".join(filter(None, [i.fach, f"Klasse {i.klasse}" if i.klasse else ""]))
     aus = [f"{kopf}. Niveaus: {', '.join(i.niveaus)}."]
     if i.standards:
@@ -45,7 +56,8 @@ def schreibe_anfrage(i: Inhalt) -> str:
     if i.vorlagen:
         aus.append("Vorlagen:\n" + "\n".join(f'"""\n{v}\n"""' for v in i.vorlagen))
     aus.append(f"Wunsch der Lehrkraft: {i.wunsch.strip()}")
-    aus.append("Erstelle genau 1 Aufgabe." if i.anzahl == 1 else f"Erstelle genau {i.anzahl} Aufgaben.")
+    einzahl, mehrzahl = (art or BLATT).stueck
+    aus.append(f"Erstelle genau 1 {einzahl}." if i.anzahl == 1 else f"Erstelle genau {i.anzahl} {mehrzahl}.")
     return "\n\n".join(aus)
 
 
@@ -60,25 +72,43 @@ def _nach_niveau(texte: dict[Niveau, str], niveaus: list[Niveau]) -> str:
     return " ".join(f"[{'/'.join(n)}] {t}" for t, n in gruppen.items())
 
 
-def schema(niveaus: list[Niveau]) -> dict[str, Any]:
-    def objekt(**p: Any) -> dict[str, Any]:
-        return {"type": "object", "properties": p, "required": list(p), "additionalProperties": False}
+def _objekt(**p: Any) -> dict[str, Any]:
+    return {"type": "object", "properties": p, "required": list(p), "additionalProperties": False}
 
-    text = {"type": "string"}
+
+def schema(niveaus: list[Niveau]) -> dict[str, Any]:
+    objekt, text = _objekt, {"type": "string"}
     teil = objekt(zusatz=text, items={"type": "array", "items": objekt(f=text, l=text)})
     aufgabe = objekt(titel=text, auftrag=text, zeilen={"type": "integer"}, niveaus=objekt(**dict.fromkeys(niveaus, teil)))
     return objekt(titel=text, aufgaben={"type": "array", "items": aufgabe})
 
 
-def lies_antwort(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list[Aufgabe]]:
-    """Prüft jede Aufgabe einzeln, weil sich nicht jeder Anbieter streng an das Schema hält."""
+def schema_folien(niveaus: list[Niveau]) -> dict[str, Any]:
+    text = {"type": "string"}
+    # Aufgaben als flache Liste, damit Folien ohne Aufgaben nur eine leere Liste kosten.
+    aufgabe = _objekt(niveau={"type": "string", "enum": list(niveaus)}, f=text, l=text)
+    folie = _objekt(art={"type": "string", "enum": ["frage", "erklaerung", "beispiel", "aufgaben", "merke"]}, titel=text,
+                    punkte={"type": "array", "items": text}, aufgaben={"type": "array", "items": aufgabe}, notiz=text)
+    return _objekt(titel=text, folien={"type": "array", "items": folie})
+
+
+def _lies_json(roh: str, name: str) -> tuple[str, list]:
+    """Titel und Liste aus der Antwort. Unlesbares ergibt eine leere Liste."""
     try:
         daten = json.loads(roh[roh.index("{"):roh.rindex("}") + 1])
     except ValueError:
         return "", []
-    liste = daten.get("aufgaben") if isinstance(daten, dict) else None
+    if not isinstance(daten, dict):
+        return "", []
+    titel, liste = daten.get("titel"), daten.get(name)
+    return titel.strip() if isinstance(titel, str) else "", liste if isinstance(liste, list) else []
+
+
+def lies_antwort(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list[Aufgabe]]:
+    """Prüft jede Aufgabe einzeln, weil sich nicht jeder Anbieter streng an das Schema hält."""
+    titel, liste = _lies_json(roh, "aufgaben")
     aus = []
-    for a in liste[:anzahl] if isinstance(liste, list) else []:
+    for a in liste[:anzahl]:
         try:
             auf = Aufgabe.model_validate(a)
         except ValidationError:
@@ -86,8 +116,37 @@ def lies_antwort(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, lis
         if all(n in auf.niveaus for n in niveaus):
             auf.niveaus = {n: auf.niveaus[n] for n in NIVEAUS if n in niveaus}
             aus.append(auf)
-    titel = daten.get("titel") if isinstance(daten, dict) else ""
-    return (titel.strip() if isinstance(titel, str) else ""), aus
+    return titel, aus
+
+
+def lies_folien(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list[Folie]]:
+    """Prüft jede Folie einzeln, wie lies_antwort."""
+    titel, liste = _lies_json(roh, "folien")
+    aus = []
+    for f in liste[:anzahl]:
+        try:
+            je_niveau = {n: [{"f": a["f"], "l": a["l"]} for a in f["aufgaben"] if a["niveau"] == n] for n in niveaus} if f["art"] == "aufgaben" else {}
+            aus.append(Folie.model_validate({**f, "aufgaben": je_niveau}))
+        except (ValidationError, KeyError, TypeError):
+            continue
+    return titel, aus
+
+
+@dataclass(frozen=True)
+class Art:
+    """Was entstehen soll: Arbeitsblatt oder Folien."""
+
+    name: str
+    regeln: str
+    schema: Callable[[list[Niveau]], dict[str, Any]]
+    lies: Callable[[str, list[Niveau], int], tuple[str, list]]
+    stueck: tuple[str, str]
+    # Erwartete Token der Antwort bei dieser Anzahl und so vielen Niveaus
+    laenge: Callable[[int, int], int]
+
+
+BLATT = Art("arbeitsblatt", REGELN, schema, lies_antwort, ("Aufgabe", "Aufgaben"), lambda anzahl, niveaus: 40 + anzahl * (60 + niveaus * 120))
+FOLIEN = Art("folien", REGELN_FOLIEN, schema_folien, lies_folien, ("Folie", "Folien"), lambda anzahl, niveaus: 40 + anzahl * 150 + niveaus * 250)
 
 
 @dataclass
@@ -107,10 +166,10 @@ class Antwort:
     geschaetzt: bool
 
 
-def schaetze(anfrage: str, schema_: dict, anzahl: int, niveaus: int, m: Modell) -> tuple[int, int, float, float]:
+def schaetze(anfrage: str, art: Art, anzahl: int, niveaus: list[Niveau], m: Modell) -> tuple[int, int, float, float]:
     """(Token hinein, Ausgabegrenze, erwartete Kosten, höchste Kosten)"""
-    ein = math.ceil((len(REGELN) + len(anfrage) + len(json.dumps(schema_))) / 3)
-    aus = 40 + anzahl * (60 + niveaus * 120)
+    ein = math.ceil((len(art.regeln) + len(anfrage) + len(json.dumps(art.schema(niveaus)))) / 3)
+    aus = art.laenge(anzahl, len(niveaus))
     grenze = 500 + aus * 3 + (4000 if m.denken else 0)
     erwartet = aus + (800 if m.denken else 0)
     return ein, grenze, ein * m.preis_ein + erwartet * m.preis_aus, ein * m.preis_ein + grenze * m.preis_aus
@@ -140,11 +199,11 @@ class Zugang:
         lies = _aus_eden if self.anbieter == "eden" else _aus_openrouter
         return sorted((m for d in r.json()["data"] if (m := lies(d)) and m.preis_ein >= 0 and m.preis_aus > 0), key=lambda m: m.preis_aus)
 
-    def frage(self, modell: Modell, anfrage: str, schema_: dict, max_tokens: int) -> Antwort:
+    def frage(self, modell: Modell, anfrage: str, art: Art, niveaus: list[Niveau], max_tokens: int) -> Antwort:
         koerper: dict[str, Any] = {
             "model": modell.id,
-            "messages": [{"role": "system", "content": REGELN}, {"role": "user", "content": anfrage}],
-            "response_format": {"type": "json_schema", "json_schema": {"name": "arbeitsblatt", "strict": True, "schema": schema_}},
+            "messages": [{"role": "system", "content": art.regeln}, {"role": "user", "content": anfrage}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": art.name, "strict": True, "schema": art.schema(niveaus)}},
             "max_tokens": max_tokens,
         }
         if self.anbieter == "openrouter":

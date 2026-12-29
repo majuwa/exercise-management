@@ -18,6 +18,7 @@ from .texte import txt
 FORMATE = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".md", ".txt"}
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 
 
@@ -318,6 +319,7 @@ def _pptx(pfad: Path) -> str:
 
     seiten = []
     for folie in folien:
+        _hole_formelfelder(folie.shapes._spTree)
         zeilen: list[str] = []
         titel = folie.shapes.title
         if titel is not None:
@@ -335,6 +337,15 @@ def _pptx(pfad: Path) -> str:
                 zeilen.append("[Bild]")
         seiten.append("\n".join(zeilen))
     return "\n\n".join(seiten)
+
+
+def _hole_formelfelder(baum) -> None:
+    """Textfelder und Tabellen mit Formeln stecken in einer Hülle, die python-pptx übergeht. Ersetzt sie nur im Speicher durch ihren Inhalt."""
+    for huelle in [h for h in baum.iter(MC + "AlternateContent") if h.getparent().tag in (P + "spTree", P + "grpSp")]:
+        wahl = huelle.find(MC + "Choice")
+        for form in wahl if wahl is not None else ():
+            if form.tag in (P + "sp", P + "grpSp", P + "graphicFrame"):
+                huelle.addprevious(form)
 
 
 def _nummeriert(rahmen) -> list[str]:

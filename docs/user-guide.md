@@ -2,11 +2,11 @@
 
 [Deutsch](handbuch.md) · **English**
 
-"Übungsblatt" (exercise sheet) creates new worksheets from your existing worksheets and the Baden-Württemberg curriculum (Bildungsplan). You describe what you want and get one PDF for each of the levels G, M and E, plus one PDF with all solutions.
+"Übungsblatt" (exercise sheet) creates new worksheets from your existing worksheets and the Baden-Württemberg curriculum (Bildungsplan). You describe what you want and get one PDF for each of the levels G, M and E, plus one PDF with all solutions. In the same way, you get [slides](#create-slides) for a lesson, as a PowerPoint file and a PDF.
 
 The app starts in German. You switch it to English in the [first step of the setup](#1-switch-to-english). The worksheets and the commands for the Terminal stay in German.
 
-**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
+**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Create slides](#create-slides) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
 
 > **Check every worksheet before you use it.** An AI writes the tasks and solutions, and it makes mistakes. The app only recalculates simple arithmetic itself.
 >
@@ -116,7 +116,7 @@ It works on your Mac, free of charge and later without internet. Reading in file
 
 ### 1. Describe it
 
-Click **New sheet** and write what you want under **What do you want to create?**. Write in German, because the app compares your description with your worksheets and the curriculum. A clear topic helps, for example "Bruchrechnung, Thema Fußball" (fractions, topic football). Choose the subject, the class, the number of tasks and the levels. Then click **Find matches**.
+Click **New sheet**, leave **Worksheet** selected and write what you want under **What do you want to create?**. Write in German, because the app compares your description with your worksheets and the curriculum. A clear topic helps, for example "Bruchrechnung, Thema Fußball" (fractions, topic football). Choose the subject, the class, the number of tasks and the levels. Then click **Find matches**.
 
 ![Entering a request](bilder/en/4-wunsch.png)
 
@@ -164,9 +164,30 @@ Click **Open folder with PDFs**. It contains a PDF for each level you chose, for
 
 You find earlier worksheets in the app under **Worksheets** on the left, and in the Finder in your home folder under `Unterricht/material/`.
 
+## Create slides
+
+1. Click **New sheet** and then **Slides** at the top.
+2. Describe the lesson in German, for example "Brüche addieren, Einstieg mit Pizza" (adding fractions, starting with pizza). Choose the subject, the class, the levels and 4 to 15 slides. The title slide and the solution slides are added to this number.
+3. Click **Find matches** and check the selection and the price as for a [worksheet](#2-check-the-selection).
+4. Click **Create slides**.
+
+You get an opening question, explanations, examples, tasks for the chosen levels and a summary, all in German. Solutions are always on a slide of their own after the tasks. If a text is too long, it continues on another slide with the same title.
+
+![Finished slides with a preview](bilder/en/8-folien.png)
+
+- **Open PowerPoint file** shows the slides in the program your Mac uses for PowerPoint files. You can change everything there, including the formulas. Your notes appear in the presenter view.
+- **Open PDF** shows the same slides for presenting, without notes.
+- The pencil lets you change a slide in the app. The PowerPoint file and the PDF are then made again. This is free.
+
+If you changed the PowerPoint file yourself and then save a slide in the app, your file is kept. The app puts a new one next to it, for example `Folien (2).pptx`. The new file does not contain your changes from PowerPoint. So it is best to choose one of the two ways early.
+
+You write formulas as in [worksheets](#4-improve-it). Some programs do not show PowerPoint formulas. They show plain text such as 1/2 instead. The slides contain no pictures.
+
+Like everything the AI writes, you have to check the slides before you use them. Finished slides are listed under **Worksheets** on the left.
+
 ## Privacy and copyright
 
-- **Only this is sent to the AI:** your description, subject, class, levels, number of tasks, the ticked standards and templates, and fixed rules for the AI. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. Everything goes to the service you chose.
+- **Only this is sent to the AI:** your description, subject, class, levels, number of tasks or slides, the ticked standards and templates, and fixed rules for the AI. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. The same applies to slides. Everything goes to the service you chose.
 - **The search by meaning sends nothing.** Only the language model is downloaded once, from huggingface.co.
 - **Do not write anything about pupils in the description.** Before you create a worksheet, check under **What is sent?** whether the templates contain names. The app does not remove them.
 - **Copyright:** The app does not check whether you may send a template to an AI. You decide this, for example for pages from a textbook. Only tick what you are allowed to send.
@@ -175,7 +196,7 @@ You find earlier worksheets in the app under **Worksheets** on the left, and in 
 
 ## Costs
 
-Loading the curriculum, reading in files, searching, editing and making PDFs are free. Only **Create worksheet** costs money. You see the estimated price next to the button first. The price in the picture above is only an example. If tasks are missing from the answer, the app asks at most once more. This costs extra, at worst the same amount again.
+Loading the curriculum, reading in files, searching, editing and making PDFs are free. Only **Create worksheet** and **Create slides** cost money, one request each. You see the estimated price next to the button first. The price in the picture above is only an example. If tasks or slides are missing from the answer, the app asks at most once more. This costs extra, at worst the same amount again.
 
 If a request could exceed the monthly limit, it is not sent. You can see what you have used under **Settings**. If you send exactly the same request again, you get a free copy of the first worksheet without your changes. If tasks were missing the first time, the request is sent again. For new tasks, change the description a little.
 
@@ -209,6 +230,7 @@ uebung plan faecher                         # codes and versions of all subjects
 uebung plan laden M --fassung V2            # load the mathematics curriculum
 uebung einlesen ~/Documents/Mathe --fach M --klasse 6
 uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
+uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 ```
 
 | Command | Purpose |
@@ -216,10 +238,11 @@ uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 | `uebung neu … --vorschau` | shows the request, sends nothing |
 | `uebung neu … --frisch` | creates a new worksheet even for the same request |
 | `uebung neu … --standard "3.1.1 (16)" --aufgabe 12` | sets the standard and template yourself |
+| `uebung folien … --vorschau` | shows the request for slides. `--frisch`, `--standard` and `--aufgabe` work here too. |
 | `uebung sammlung brüche` | searches for tasks and shows their numbers |
 | `uebung entfernen FOLDER` | takes files out of the collection without deleting them |
 | `uebung plan suchen "Flächeninhalt" --fach M` | searches for standards |
-| `uebung pdf FOLDER` | makes the PDFs of a worksheet again |
+| `uebung pdf FOLDER` | makes the PDFs of a worksheet or the files of a slide deck again |
 | `uebung einstellen --sprache en` | shows messages in English. The commands stay German. |
 | `uebung einstellen --suche lokal` | turns on the search by meaning; `--suche wort` turns it off |
 | `uebung modelle` | shows AI models with prices |
@@ -261,4 +284,4 @@ uebung pdf FOLDER --layout schule           # tries it on a finished worksheet
 uebung einstellen --layout schule           # uses it from now on
 ```
 
-Font, colours, header and arrangement are in `layout.typ`, written in the typesetting language [Typst](https://typst.app/docs). To add a school logo, put it in the same folder and insert it with `#image("logo.png", width: 2cm)`. In the window, you choose the layout under **Settings**. A new layout appears there after you restart the app. Finished PDFs only change when you run `uebung pdf FOLDER`.
+Font, colours, header and arrangement are in `layout.typ`, written in the typesetting language [Typst](https://typst.app/docs). To add a school logo, put it in the same folder and insert it with `#image("logo.png", width: 2cm)`. In the window, you choose the layout under **Settings**. A new layout appears there after you restart the app. Finished PDFs only change when you run `uebung pdf FOLDER`. The layout does not apply to slides. You change their look in PowerPoint.

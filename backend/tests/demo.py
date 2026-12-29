@@ -57,14 +57,37 @@ ANTWORT = [
 ]
 
 
+def _folie(art: str, titel: str, punkte: list[str], notiz: str, **niveaus: list[tuple[str, str]]) -> dict:
+    return {"art": art, "titel": titel, "punkte": punkte, "notiz": notiz, "aufgaben": [{"niveau": n, "f": f, "l": lo} for n, items in niveaus.items() for f, lo in items]}
+
+
+FOLIEN = [
+    _folie("frage", "Wer hat mehr Pizza?", [r"Mia isst $\frac{1}{2}$ Pizza und danach noch $\frac{1}{4}$.", r"Ben isst $\frac{2}{3}$ Pizza.", "Wer hat mehr gegessen? Begründe."],
+           "Zwei Minuten zu zweit überlegen lassen, dann Vermutungen sammeln. Noch nicht auflösen."),
+    _folie("erklaerung", "Brüche mit gleichem Nenner", ["Der Nenner sagt, in wie viele gleiche Teile das Ganze zerlegt ist.", "Bei gleichem Nenner addierst du nur die Zähler.", r"$\frac{1}{5}+\frac{2}{5}=\frac{3}{5}$"],
+           "Typischer Fehler: Auch die Nenner werden addiert."),
+    _folie("beispiel", "Verschiedene Nenner", [r"Aufgabe: $\frac{1}{2}+\frac{1}{4}$", r"Gemeinsamer Nenner ist 4: $\frac{1}{2}=\frac{2}{4}$", r"Zähler addieren: $\frac{2}{4}+\frac{1}{4}=\frac{3}{4}$"],
+           "Schritte an der Tafel mitzeichnen."),
+    _folie("aufgaben", "Jetzt du", ["Berechne und kürze, wenn möglich."], "Zehn Minuten Einzelarbeit, danach zu zweit vergleichen.",
+           G=[(r"$\frac{1}{7}+\frac{3}{7}$", r"$\frac{4}{7}$"), (r"$\frac{3}{8}+\frac{1}{8}$", r"$\frac{1}{2}$")],
+           M=[(r"$\frac{1}{2}+\frac{1}{6}$", r"$\frac{2}{3}$"), (r"$\frac{3}{4}+\frac{1}{8}$", r"$\frac{7}{8}$")],
+           E=[(r"$\frac{5}{6}+\frac{3}{4}$", r"$\frac{19}{12}$"), (r"$1\frac{1}{2}+\frac{2}{5}$", r"$\frac{19}{10}$")]),
+    _folie("merke", "Das nimmst du mit", ["Erst gleichen Nenner herstellen.", "Dann Zähler addieren, der Nenner bleibt.", "Zum Schluss kürzen, wenn es geht."], "Von der Klasse in eigenen Worten formulieren lassen."),
+]
+
+
 class DemoAnbieter(FalscherAnbieter):
-    """Antwortet auf jede Anfrage mit demselben Blatt, gekürzt auf die gewünschte Zahl von Aufgaben."""
+    """Antwortet auf jede Anfrage mit demselben Blatt oder denselben fünf Folien, gekürzt auf die gewünschte Zahl von Aufgaben."""
 
     def __call__(self, r: httpx.Request) -> httpx.Response:
         if not r.url.path.endswith("/models"):
-            schema = json.loads(r.content)["response_format"]["json_schema"]["schema"]
-            niveaus = schema["properties"]["aufgaben"]["items"]["properties"]["niveaus"]["properties"]
-            self.antworten.append([a | {"niveaus": {n: a["niveaus"][n] for n in niveaus}} for a in ANTWORT])
+            felder = json.loads(r.content)["response_format"]["json_schema"]["schema"]["properties"]
+            if "folien" in felder:
+                niveaus = felder["folien"]["items"]["properties"]["aufgaben"]["items"]["properties"]["niveau"]["enum"]
+                self.antworten.append([f | {"aufgaben": [a for a in f["aufgaben"] if a["niveau"] in niveaus]} for f in FOLIEN])
+            else:
+                niveaus = felder["aufgaben"]["items"]["properties"]["niveaus"]["properties"]
+                self.antworten.append([a | {"niveaus": {n: a["niveaus"][n] for n in niveaus}} for a in ANTWORT])
         return super().__call__(r)
 
 
