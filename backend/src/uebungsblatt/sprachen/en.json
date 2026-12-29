@@ -317,5 +317,13 @@
   "Hinweis": "Note",
   "bitte prüfen": "please check",
   "Dieser Text wurde erkannt und kann Fehler enthalten, vor allem bei Formeln. Bitte lösche auch Namen. Erst nach dem Speichern wird er als Vorlage vorgeschlagen.": "This text was recognised and may contain mistakes, above all in formulas. Please also delete names. It is only suggested as a template after you save it.",
-  "Text speichern": "Save text"
+  "Text speichern": "Save text",
+  "Die ganze Stunde könnte bis zu {hoechstens} kosten. In diesem Monat sind noch {rest} frei. Es wurde nichts gesendet.": "The whole lesson could cost up to {hoechstens}. {rest} is left this month. Nothing was sent.",
+  "{teil}: {fehlend} Teile waren unvollständig und fehlen.": "{teil}: {fehlend} parts were incomplete and are missing.",
+  "{teil} ist nicht entstanden: {grund}": "{teil} was not created: {grund}",
+  "Ganze Stunde": "Whole lesson",
+  "Neue Stunde": "New lesson",
+  "Stunde erzeugen": "Create lesson",
+  "Entsteht: Folien, ein Arbeitsblatt mit 4 Aufgaben und eine Hausaufgabe mit 2 Aufgaben.": "Creates slides, a worksheet with 4 tasks and homework with 2 tasks.",
+  "Im Preis enthalten.": "Included in the price."
 }

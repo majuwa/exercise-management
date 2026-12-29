@@ -10,7 +10,7 @@ import typer
 from nicegui import app, native, run, ui
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import ableiten, bilder, bildungsplan, dienst, erzeugen, folien, pruefung, satz
+from . import ableiten, bilder, bildungsplan, dienst, erzeugen, folien, pruefung, satz, stunde
 from . import einstellungen as ein
 from .arbeit import lies_schluessel, punktezeile, zeige_schluessel
 from .ki import ANBIETER, BLATT, FOLIEN, KLASSENARBEIT, Zugang
@@ -19,6 +19,7 @@ from .praesentation import klartext
 from .sammlung import Treffer
 from .texte import SPRACHEN, geld, lesebericht, pruefpreis, setze_sprache, txt
 
+GANZE_STUNDE = "stunde"
 KLASSEN = ["5", "6", "7", "8", "9", "10"]
 GRUEN = "#1d4a3a"
 
@@ -126,7 +127,7 @@ class Oberflaeche:
         with self.willkommen:
             ui.label(txt("Lade zuerst unter Einstellungen einen Bildungsplan und trage deinen API-Schlüssel ein. Unter Sammlung liest du deine Arbeitsblätter ein."))
         with ui.card().classes("w-full"):
-            self.art = ui.toggle({BLATT.name: txt("Arbeitsblatt"), KLASSENARBEIT.name: txt("Klassenarbeit"), FOLIEN.name: txt("Folien")}, value=BLATT.name, on_change=self._wechsle_art).props("no-caps")
+            self.art = ui.toggle({BLATT.name: txt("Arbeitsblatt"), KLASSENARBEIT.name: txt("Klassenarbeit"), FOLIEN.name: txt("Folien"), GANZE_STUNDE: txt("Ganze Stunde")}, value=BLATT.name, on_change=self._wechsle_art).props("no-caps")
             self.wunsch = ui.input(txt("Was soll entstehen?"), placeholder=txt("z. B. Bruchrechnung, Thema Fußball"), on_change=self._veraltet).classes("w-full text-lg").props("maxlength=1000")
             ui.label(txt("Bitte keine Namen oder andere Angaben über Schülerinnen und Schüler eintragen.")).classes("text-caption text-grey-7")
             with ui.row().classes("w-full items-center"):
@@ -143,6 +144,8 @@ class Oberflaeche:
             self.rahmen.visible = False
             self.anzahlhinweis = ui.label(txt("Titel- und Lösungsfolien kommen dazu.")).classes("text-caption text-grey-7")
             self.anzahlhinweis.visible = False
+            self.stundenhinweis = ui.label(txt("Entsteht: Folien, ein Arbeitsblatt mit 4 Aufgaben und eine Hausaufgabe mit 2 Aufgaben.")).classes("text-caption text-grey-7")
+            self.stundenhinweis.visible = False
             suchen = ui.button(txt("Passendes suchen"), icon="search", on_click=lambda: self.arbeite(suchen, self._suche)).props("no-caps")
             self.wunsch.on("keydown.enter", lambda: self.arbeite(suchen, self._suche))
         with ui.card().classes("w-full") as self.auswahl:
@@ -171,12 +174,21 @@ class Oberflaeche:
 
     def _zeige_pruefkosten(self) -> None:
         v = self.vorhaben
+        if isinstance(v, stunde.Stunde):
+            # Der Gesamtpreis oben enthält die Prüfung schon.
+            v.pruefen = self.pruefwahl.value
+            self.pruefkosten.text = txt("Im Preis enthalten.") if v.pruefen else ""
+            self.kosten.text = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.folien.modell.id)
+            return
         self.pruefkosten.text = pruefpreis(v) if v and self.pruefwahl.value else ""
 
     def _wechsle_art(self) -> None:
         self._veraltet()
         neu = self.art.value == FOLIEN.name
         arbeit = self.art.value == KLASSENARBEIT.name
+        ganz = self.art.value == GANZE_STUNDE
+        self.anzahl.visible = not ganz
+        self.stundenhinweis.visible = ganz
         self.neutitel.text = txt("Neue Folien") if neu else txt("Neue Klassenarbeit") if arbeit else txt("Neues Arbeitsblatt")
         self.anzahl.props(f'label="{txt("Folien") if neu else txt("Aufgaben")}"')
         self.anzahl.min, self.anzahl.max = (4, 15) if neu else (1, 10)
@@ -184,7 +196,9 @@ class Oberflaeche:
         self.anzahlhinweis.visible = neu
         self.rahmen.visible = arbeit
         self.zeichnungen.visible = not neu
-        self.los.text = txt("Folien erzeugen") if neu else txt("Klassenarbeit erzeugen") if arbeit else txt("Arbeitsblatt erzeugen")
+        if ganz:
+            self.neutitel.text = txt("Neue Stunde")
+        self.los.text = txt("Stunde erzeugen") if ganz else txt("Folien erzeugen") if neu else txt("Klassenarbeit erzeugen") if arbeit else txt("Arbeitsblatt erzeugen")
 
     def _zeige_faecher(self) -> None:
         plaene = bildungsplan.lade(self.e.pfad)
@@ -200,17 +214,18 @@ class Oberflaeche:
             raise Fehler(txt("Bitte ein Fach wählen. Bildungspläne lädst du unter Einstellungen."))
         if not niveaus:
             raise Fehler(txt("Bitte mindestens ein Niveau wählen."))
-        art = next(a for a in (BLATT, KLASSENARBEIT, FOLIEN) if a.name == self.art.value)
+        ganz = self.art.value == GANZE_STUNDE
+        art = next((a for a in (BLATT, KLASSENARBEIT, FOLIEN) if a.name == self.art.value), BLATT)
         if art is FOLIEN and not 4 <= (self.anzahl.value or 0) <= 15:
             raise Fehler(txt("Bitte 4 bis 15 Folien wählen."))
-        if art is not FOLIEN and not 1 <= (self.anzahl.value or 0) <= 10:
+        if not ganz and art is not FOLIEN and not 1 <= (self.anzahl.value or 0) <= 10:
             raise Fehler(txt("Bitte 1 bis 10 Aufgaben wählen."))
         rahmen = {}
         if art is KLASSENARBEIT:
             if not 10 <= (self.minuten.value or 0) <= 240:
                 raise Fehler(txt("Bitte eine Arbeitszeit von 10 bis 240 Minuten angeben."))
             rahmen = {"minuten": int(self.minuten.value), "hilfsmittel": (self.hilfsmittel.value or "").strip()}
-        return {"art": art, "rahmen": rahmen, "wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value),
+        return {"art": art, "rahmen": rahmen, "wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value or 1), "ganz": ganz,
                 "zeichnungen": art is not FOLIEN and self.zeichnungen.value}
 
     def _veraltet(self) -> None:
@@ -265,17 +280,23 @@ class Oberflaeche:
         self.anfrage.text = ""
         self._zeige_pruefkosten()
         try:
-            v = await run.io_bound(erzeugen.plane, self.e, self._zugang(self.e.anbieter), a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"], art=a["art"], **a["rahmen"],
-                                   aufgaben=[i for i, b in self.vorlagen.items() if b.value], standards=[i for i, b in self.standards.items() if b.value],
-                                   zeichnungen=a["zeichnungen"], bilder=[(name, feld.value or "") for (i, name), feld in self.bildwahl.items() if self.vorlagen[i].value])
+            wahl = {"fach": a["fach"], "klasse": a["klasse"], "niveaus": a["niveaus"], "zeichnungen": a["zeichnungen"],
+                    "aufgaben": [i for i, b in self.vorlagen.items() if b.value], "standards": [i for i, b in self.standards.items() if b.value]}
+            zugang = self._zugang(self.e.anbieter)
+            if a["ganz"]:
+                v = await run.io_bound(partial(stunde.plane, self.e, zugang, a["wunsch"], pruefen=self.pruefwahl.value, **wahl))
+            else:
+                v = await run.io_bound(partial(erzeugen.plane, self.e, zugang, a["wunsch"], anzahl=a["anzahl"], art=a["art"], **a["rahmen"],
+                                               bilder=[(name, feld.value or "") for (i, name), feld in self.bildwahl.items() if self.vorlagen[i].value], **wahl))
         except Fehler as x:
             if stand == self.stand:
                 self.kosten.text = str(x)
             return
         if stand == self.stand:
             self.vorhaben = v
-            self.kosten.text = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id)
-            self.anfrage.text = v.anfrage
+            erstes = v.folien if isinstance(v, stunde.Stunde) else v
+            self.kosten.text = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=erstes.modell.id)
+            self.anfrage.text = "\n\n---\n\n".join(x.anfrage for x in v.teile) if isinstance(v, stunde.Stunde) else v.anfrage
             self._zeige_pruefkosten()
             self.los.enable()
 
@@ -283,6 +304,9 @@ class Oberflaeche:
         if self.vorhaben is None:
             return
         v, e = self.vorhaben, self.e
+        if isinstance(v, stunde.Stunde):
+            await self._erzeuge_stunde(v)
+            return
         erg, ordner = await run.io_bound(lambda: dienst.erstelle(e, v, dienst.zugang(e), pruefen=e.pruefen))
         text = txt("Fertig, aus dem Speicher ohne neue Kosten.") if erg.aus_speicher else txt("Fertig. Kosten: {kosten}.", kosten=geld(erg.kosten))
         if erg.fehlend:
@@ -293,6 +317,18 @@ class Oberflaeche:
         self._zeige_verbrauch()
         self.reiter.value = "Arbeitsblätter"
         self._oeffne(ordner)
+
+    async def _erzeuge_stunde(self, s: stunde.Stunde) -> None:
+        e = self.e
+        try:
+            r = await run.io_bound(lambda: stunde.erstelle(e, s, dienst.zugang(e)))
+        finally:
+            self._zeige_verbrauch()
+        ui.notify(txt("Fertig. Kosten: {kosten}.", kosten=geld(r.kosten)), type="positive")
+        if r.hinweise:
+            ui.notify("\n".join(r.hinweise), type="warning", multi_line=True, timeout=0, close_button="OK", classes="whitespace-pre-line")
+        self.reiter.value = "Arbeitsblätter"
+        self._zeige_liste()
 
     # --- Arbeitsblätter ---
 
@@ -343,7 +379,7 @@ class Oberflaeche:
                     for was, name in (("gruppe", txt("Gruppe B mit anderen Zahlen")), ("nachschrieb", txt("Nachschreibarbeit") if blatt.arbeit else txt("Neue Fassung mit anderen Zahlen")),
                                       ("ueben", txt("Übungsblatt mit Checkliste")), ("einfach+woerter", txt("Einfache Sprache und Wortliste")),
                                       ("einfach", txt("Nur einfache Sprache")), ("woerter", txt("Nur Wortliste"))):
-                        ui.menu_item(name, lambda was=was: self.arbeite(machen, lambda: self._leite_ab(ordner, was)))
+                        ui.menu_item(name, lambda was=was: self.arbeite(machen, lambda: self._leite_ab(ordner, was))).mark(f"machen-{was}")
             with ui.row().classes("w-full no-wrap items-start"):
                 self.bilder = ui.column().classes("w-3/5")
                 with ui.column().classes("w-2/5 gap-2"):
@@ -584,7 +620,8 @@ class Oberflaeche:
 
     async def _bestaetige(self, ueberschrift_: str, preis: str, gesendet: list[str], hinweise: list[str], tu: Callable):
         """Zeigt Preis und Anfrage, sendet erst nach Zustimmung und hält das Fenster bis zum Ende offen."""
-        with ui.dialog().props("persistent") as d, ui.card().classes("w-full").style("max-width: 700px"):
+        # Nicht im Menü anlegen, aus dem der Aufruf kommt: Das schließt sich und mit ihm der Dialog.
+        with self.blattbereich, ui.dialog().props("persistent") as d, ui.card().classes("w-full").style("max-width: 700px"):
             ui.label(ueberschrift_).classes("text-lg font-bold")
             ui.label(preis)
             for h in hinweise:

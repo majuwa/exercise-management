@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 from . import bilder, bildungsplan, erzeugen, praesentation, pruefung, satz, word
@@ -31,13 +32,16 @@ def pruefe_layout(e: ein.Einstellungen, layout: str) -> None:
         raise Fehler(txt("Das Layout „{layout}“ gibt es nicht. Vorhanden: {vorhanden}", layout=layout, vorhanden=', '.join(vorhanden)))
 
 
-def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False, pruefen: bool = False) -> tuple[erzeugen.Ergebnis, Path]:
+def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False, pruefen: bool = False,
+             anpassen: Callable[[Blatt | Foliensatz], None] | None = None) -> tuple[erzeugen.Ergebnis, Path]:
     """Erzeugt Arbeitsblatt, Klassenarbeit oder Folien, legt sie ab, schreibt die fertigen Dateien und lässt sie, wenn gewünscht, von der KI prüfen."""
     layout = layout or e.layout
     # Vor dem Senden prüfen, damit ein fehlendes Layout kein Geld kostet. Folien benutzen keines.
     if v.art is not FOLIEN:
         pruefe_layout(e, layout)
     erg = erzeugen.erzeuge(v, z, e.limit, frisch)
+    if anpassen:
+        anpassen(erg.werk)
     ordner = erzeugen.lege_ab(erg.werk, e.pfad)
     if isinstance(erg.werk, Foliensatz):
         speichere_folien(ordner, erg.werk)

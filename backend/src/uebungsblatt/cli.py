@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 import typer
 from pydantic import ValidationError
 
-from . import ableiten, auftrag, bildungsplan, dienst, erzeugen, pruefung, satz
+from . import ableiten, auftrag, bildungsplan, dienst, erzeugen, pruefung, satz, stunde
 from . import einstellungen as ein
 from . import folien as folienseiten
 from .arbeit import lies_schluessel, punktezeile, zeige_schluessel
@@ -312,6 +312,42 @@ def folien(
                        vorlagen=vorlagen, aufgaben=aufgabe or None, standards=standard or None, art=FOLIEN)
     if erg := _frage_und_erstelle(e, v, zugang, None, vorschau, ja, frisch, pruefen):
         _folienhinweis(erg.werk)
+
+
+@app.command("stunde")
+@meldet
+def ganze_stunde(
+    wunsch: Annotated[str, typer.Argument(help="Worum geht es in der Stunde? Bitte keine Angaben über Schülerinnen und Schüler.")],
+    fach: Fach,
+    klasse: Klasse = "",
+    niveaus: Annotated[str, typer.Option("--niveau", "-n", help="z. B. GME oder G")] = "GME",
+    zeichnungen: Annotated[bool, typer.Option("--zeichnungen", help="die KI darf auf den Blättern zeichnen lassen")] = False,
+    layout: Annotated[str | None, typer.Option("--layout", "-l")] = None,
+    vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")] = False,
+    ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
+    frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
+    pruefen: Pruefen = None,
+):
+    """Folien, Arbeitsblatt und Hausaufgabe zu einem Thema erzeugen."""
+    e = ein.lade()
+    a = _auftrag(wunsch=wunsch, niveau=niveaus)
+    zugang = dienst.zugang(e, mit_schluessel=not vorschau)
+    s = stunde.plane(e, zugang, a.wunsch, fach=fach, klasse=klasse, niveaus=auftrag.lies_niveaus(a.niveau), zeichnungen=zeichnungen,
+                     pruefen=e.pruefen if pruefen is None else pruefen)
+    typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(s.kosten), hoechstens=geld(s.kosten_max), id=s.folien.modell.id, name=zugang.name))
+    if vorschau:
+        for v in s.teile:
+            typer.echo(f"\n{v.anfrage}")
+        return
+    if not ja and not typer.confirm(txt("Senden?"), default=True):
+        typer.echo(txt("Nicht gesendet."))
+        return
+    r = stunde.erstelle(e, s, zugang, layout, frisch)
+    for ordner in r.ordner:
+        typer.secho(txt("Fertig: {ordner}", ordner=ordner), fg="green")
+    typer.echo(txt("Kosten: {etwa}{kosten}", etwa="", kosten=geld(r.kosten)))
+    for h in r.hinweise:
+        typer.secho(h, fg="yellow")
 
 
 @app.command()
