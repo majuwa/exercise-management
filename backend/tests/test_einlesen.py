@@ -104,7 +104,8 @@ def test_alte_formate(tmp_path, alt):
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="textutil gibt es nur auf dem Mac")
 def test_doc_auf_dem_mac_ohne_libreoffice(tmp_path, monkeypatch):
-    monkeypatch.setattr("uebungsblatt.einlesen.libreoffice", lambda: None)
+    # Nicht über den Modulnamen: Tests mit simuliertem Fenster entladen danach Module aus sys.modules.
+    monkeypatch.setitem(lies_text.__globals__, "libreoffice", lambda: None)
     (tmp_path / "a.txt").write_text("Aufgabe 1\nRunde 347 auf Zehner.\nAufgabe 2\nÜbe größere Zahlen.", "utf-8")
     subprocess.run(["/usr/bin/textutil", "-convert", "doc", "-inputencoding", "UTF-8", "-output", tmp_path / "a.doc", tmp_path / "a.txt"], check=True)
     t = teile(lies_text(tmp_path / "a.doc"))
