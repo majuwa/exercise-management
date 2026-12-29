@@ -9,11 +9,12 @@ from typing import Annotated, Literal
 import typer
 from pydantic import ValidationError
 
-from . import auftrag, bildungsplan, dienst, erzeugen, satz
+from . import auftrag, bildungsplan, dienst, erzeugen, pruefung, satz
 from . import einstellungen as ein
 from . import folien as folienseiten
 from .ki import FOLIEN, Zugang
 from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Foliensatz
+from .praesentation import klartext
 from .texte import geld, lesebericht, setze_sprache, txt
 
 app = typer.Typer(help="Neue Arbeitsblätter aus eigenen Arbeitsblättern und dem Bildungsplan.", no_args_is_help=True, pretty_exceptions_enable=False, add_completion=False)
@@ -32,6 +33,7 @@ app.add_typer(layout_app, name="layout")
 
 Fach = Annotated[str, typer.Option("--fach", "-f", help="Kürzel oder Name, z. B. M oder Mathematik")]
 Klasse = Annotated[str, typer.Option("--klasse", "-k", help="Klassenstufe, z. B. 6")]
+Pruefen = Annotated[bool | None, typer.Option("--pruefen/--nicht-pruefen", help="danach von der KI prüfen lassen, kostet eine zweite Anfrage; sonst gilt die Einstellung")]
 
 
 def meldet(f):
@@ -113,11 +115,12 @@ def neu(
     vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")] = False,
     ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
     frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
+    pruefen: Pruefen = None,
 ):
     """Ein neues Arbeitsblatt erzeugen."""
     e = ein.lade()
     a = _auftrag(wunsch=wunsch, fach=fach, klasse=klasse, niveau=niveaus, anzahl=anzahl, vorlagen=vorlagen, standards=standard, layout=layout)
-    _ein_blatt(e, a, aufgabe, vorschau, ja, frisch)
+    _ein_blatt(e, a, aufgabe, vorschau, ja, frisch, pruefen)
 
 
 def _auftrag(**felder) -> auftrag.BlattAuftrag:
@@ -127,18 +130,19 @@ def _auftrag(**felder) -> auftrag.BlattAuftrag:
         raise Fehler(x.errors()[0]["msg"].removeprefix("Value error, ")) from None
 
 
-def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int] | None, vorschau: bool, ja: bool, frisch: bool) -> None:
+def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int] | None, vorschau: bool, ja: bool, frisch: bool, pruefen: bool | None) -> None:
     layout = a.layout or e.layout
     dienst.pruefe_layout(e, layout)
     zugang = dienst.zugang(e, mit_schluessel=not vorschau)
     v = erzeugen.plane(e, zugang, a.wunsch, fach=a.fach or "", klasse=a.klasse or "", niveaus=auftrag.lies_niveaus(a.niveau), anzahl=a.anzahl,
                       vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None)
-    if erg := _frage_und_erstelle(e, v, zugang, layout, vorschau, ja, frisch):
+    if erg := _frage_und_erstelle(e, v, zugang, layout, vorschau, ja, frisch, pruefen):
         _pruefhinweis(erg.werk)
 
 
-def _frage_und_erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, zugang: Zugang, layout: str | None, vorschau: bool, ja: bool, frisch: bool) -> erzeugen.Ergebnis | None:
+def _frage_und_erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, zugang: Zugang, layout: str | None, vorschau: bool, ja: bool, frisch: bool, pruefen: bool | None) -> erzeugen.Ergebnis | None:
     """Zeigt Auswahl und Preis und erzeugt nach der Rückfrage. None, wenn nichts gesendet wurde."""
+    pruefen = e.pruefen if pruefen is None else pruefen
     typer.secho(txt("Standards"), bold=True)
     for s in v.inhalt.standards:
         typer.echo(f"  {s.bezug}  {next(iter(s.texte.values()))}")
@@ -150,6 +154,8 @@ def _frage_und_erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, zugang: Zuga
     if not v.vorlagen:
         typer.echo(txt("  keine passenden Aufgaben gefunden"))
     typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id, name=zugang.name))
+    if pruefen:
+        typer.echo(txt("Prüfung: etwa {kosten}, höchstens {hoechstens}", kosten=geld(v.pruefkosten[0]), hoechstens=geld(v.pruefkosten[1])))
     if vorschau:
         typer.echo("\n" + v.anfrage)
         return None
@@ -157,13 +163,53 @@ def _frage_und_erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, zugang: Zuga
         typer.echo(txt("Nicht gesendet."))
         return None
 
-    erg, ordner = dienst.erstelle(e, v, zugang, layout, frisch)
+    erg, ordner = dienst.erstelle(e, v, zugang, layout, frisch, pruefen)
     typer.secho(txt("Fertig: {ordner}", ordner=ordner), fg="green")
     typer.echo(txt("Aus dem Speicher, ohne neue Kosten. Mit --frisch wird neu erzeugt.") if erg.aus_speicher else txt("Kosten: {etwa}{kosten}", etwa=txt("etwa ") if erg.geschaetzt else "", kosten=geld(erg.kosten)))
     if erg.fehlend:
         text = txt("{fehlend} Folien waren unvollständig und fehlen.", fehlend=erg.fehlend) if v.art is FOLIEN else txt("{fehlend} Aufgaben waren unvollständig und fehlen.", fehlend=erg.fehlend)
         typer.secho(text, fg="yellow")
+    if erg.pruef_fehler:
+        typer.secho(txt("Die KI-Prüfung ist nicht gelungen: {grund}", grund=erg.pruef_fehler), fg="red")
+    _zeige_befunde(erg.werk)
     return erg
+
+
+def _zeige_befunde(werk: Blatt | Foliensatz) -> None:
+    if werk.pruefung is None:
+        return
+    typer.secho(txt("KI-Prüfung"), bold=True)
+    befunde = pruefung.offene(werk)
+    if not befunde:
+        typer.echo(txt("Keine offenen Hinweise. Bitte trotzdem selbst prüfen."))
+    for b in befunde:
+        typer.secho(f"  {pruefung.ort(werk, b)}: {klartext(b.problem)}", fg="yellow")
+        if b.neu:
+            typer.echo("    " + txt("Vorschlag: {neu}", neu=klartext(b.neu)))
+
+
+@app.command()
+@meldet
+def pruefen(
+    ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts oder von Folien")],
+    vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")] = False,
+    ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
+):
+    """Ein fertiges Arbeitsblatt oder Folien samt Lösungen von der KI prüfen lassen."""
+    e = ein.lade()
+    werk = erzeugen.lies_werk(ordner)
+    zugang = dienst.zugang(e, mit_schluessel=not vorschau)
+    v = erzeugen.plane_pruefung(e, zugang, werk)
+    typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id, name=zugang.name))
+    if vorschau:
+        typer.echo(f"\n{v.art.regeln}\n\n{v.anfrage}")
+        return
+    if not ja and not typer.confirm(txt("Senden?"), default=True):
+        typer.echo(txt("Nicht gesendet."))
+        return
+    p, kosten, geschaetzt = dienst.pruefe(e, ordner, zugang, v, frisch=True)
+    typer.echo(txt("Kosten: {etwa}{kosten}", etwa=txt("etwa ") if geschaetzt else "", kosten=geld(kosten)))
+    _zeige_befunde(werk.model_copy(update={"pruefung": p}))
 
 
 @app.command()
@@ -180,6 +226,7 @@ def folien(
     vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")] = False,
     ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
     frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
+    pruefen: Pruefen = None,
 ):
     """Folien für eine Unterrichtsstunde erzeugen, als PowerPoint und PDF."""
     e = ein.lade()
@@ -187,7 +234,7 @@ def folien(
     zugang = dienst.zugang(e, mit_schluessel=not vorschau)
     v = erzeugen.plane(e, zugang, a.wunsch, fach=fach, klasse=klasse, niveaus=auftrag.lies_niveaus(a.niveau), anzahl=anzahl,
                        vorlagen=vorlagen, aufgaben=aufgabe or None, standards=standard or None, art=FOLIEN)
-    if erg := _frage_und_erstelle(e, v, zugang, None, vorschau, ja, frisch):
+    if erg := _frage_und_erstelle(e, v, zugang, None, vorschau, ja, frisch, pruefen):
         _folienhinweis(erg.werk)
 
 
@@ -198,6 +245,7 @@ def los(
     vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfragen nur zeigen, nichts senden")] = False,
     ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
     frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
+    pruefen: Pruefen = None,
 ):
     """Einen Ordner einlesen und alle Blätter aus seiner uebung.toml erzeugen."""
     e = ein.lade()
@@ -216,7 +264,7 @@ def los(
     for i, b in enumerate(blaetter, 1):
         typer.secho(txt("\nBlatt {i} von {gesamt}: {wunsch}", i=i, gesamt=len(blaetter), wunsch=b.wunsch), bold=True, fg="cyan")
         try:
-            _ein_blatt(e, b, None, vorschau, ja, frisch)
+            _ein_blatt(e, b, None, vorschau, ja, frisch, pruefen)
         except Fehler as x:
             # Ein Problem bei einem Blatt soll die übrigen nicht verhindern.
             typer.secho(str(x), fg="red", err=True)
@@ -365,6 +413,7 @@ def einstellen(
     layout: Annotated[str | None, typer.Option()] = None,
     sprache: Annotated[Literal["de", "en"] | None, typer.Option(help="Sprache der App: de oder en")] = None,
     suche: Annotated[Literal["wort", "lokal"] | None, typer.Option(help="wort: nur gleiche Wörter; lokal: auch nach Bedeutung, mit einem Sprachmodell auf diesem Computer (lädt einmal etwa 210 MB)")] = None,
+    pruefen: Annotated[bool | None, typer.Option("--pruefen/--nicht-pruefen", help="neue Arbeitsblätter und Folien immer von der KI prüfen lassen")] = None,
 ):
     """Einstellungen zeigen oder ändern."""
     e = ein.lade()
@@ -382,9 +431,11 @@ def einstellen(
     if sprache:
         e.sprache = sprache
         setze_sprache(sprache)
+    if pruefen is not None:
+        e.pruefen = pruefen
     ein.speichere(e)
     if suche:
         e = dienst.stelle_suche_ein(e, suche, _zeige_fortschritt)
         _zeige_fortschritt("")
     summe, anfragen = ein.kosten_monat()
-    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nSuche:    {suche}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, suche=e.suche, limit=e.limit, kosten=geld(summe), anfragen=anfragen))
+    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nSuche:    {suche}\nPrüfung:  {pruefen}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, suche=e.suche, pruefen=txt("an") if e.pruefen else txt("aus"), limit=e.limit, kosten=geld(summe), anfragen=anfragen))

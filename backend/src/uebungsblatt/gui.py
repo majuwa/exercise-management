@@ -9,10 +9,11 @@ import typer
 from nicegui import app, native, run, ui
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bildungsplan, dienst, erzeugen, folien, satz
+from . import bildungsplan, dienst, erzeugen, folien, pruefung, satz
 from . import einstellungen as ein
 from .ki import ANBIETER, BLATT, FOLIEN, Zugang
-from .modelle import NIVEAUS, Aufgabe, Blatt, Fehler, Folie, Foliensatz, Item
+from .modelle import NIVEAUS, Aufgabe, Befund, Blatt, Fehler, Folie, Foliensatz, Item
+from .praesentation import klartext
 from .sammlung import Treffer
 from .texte import SPRACHEN, geld, lesebericht, setze_sprache, txt
 
@@ -131,10 +132,24 @@ class Oberflaeche:
             with ui.row().classes("items-center"):
                 self.los = ui.button(txt("Arbeitsblatt erzeugen"), icon="auto_awesome", on_click=lambda: self.arbeite(self.los, self._erzeuge)).props("no-caps")
                 self.kosten = ui.label()
+            with ui.row().classes("items-center"):
+                self.pruefwahl = ui.checkbox(txt("Danach von der KI prüfen lassen"), value=self.e.pruefen, on_change=self._waehle_pruefung)
+                self.pruefkosten = ui.label().classes("text-caption text-grey-7")
             with ui.expansion(txt("Was wird gesendet?")).classes("w-full"):
                 self.anfrage = ui.label().classes("whitespace-pre-wrap text-caption").mark("anfrage")
+                self.pruefhinweis = ui.label(txt("Für die Prüfung werden danach das Ergebnis mit den Lösungen, die Standards, dein Wunsch und die Beschreibung aus den Einstellungen gesendet.")).classes("text-caption text-grey-7")
+                self.pruefhinweis.bind_visibility_from(self.pruefwahl, "value")
         self.auswahl.visible = False
         self._zeige_faecher()
+
+    def _waehle_pruefung(self) -> None:
+        self.e = self.e.model_copy(update={"pruefen": self.pruefwahl.value})
+        ein.speichere(self.e)
+        self._zeige_pruefkosten()
+
+    def _zeige_pruefkosten(self) -> None:
+        v = self.vorhaben
+        self.pruefkosten.text = txt("Prüfung: etwa {kosten}, höchstens {hoechstens}", kosten=geld(v.pruefkosten[0]), hoechstens=geld(v.pruefkosten[1])) if v and self.pruefwahl.value else ""
 
     def _wechsle_art(self) -> None:
         self._veraltet()
@@ -209,6 +224,7 @@ class Oberflaeche:
         self.los.disable()
         self.kosten.text = txt("Kosten werden berechnet …")
         self.anfrage.text = ""
+        self._zeige_pruefkosten()
         if self.zugang is None or self.zugang.anbieter != self.e.anbieter:
             self.zugang = dienst.zugang(self.e, mit_schluessel=False)
         try:
@@ -222,17 +238,20 @@ class Oberflaeche:
             self.vorhaben = v
             self.kosten.text = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id)
             self.anfrage.text = v.anfrage
+            self._zeige_pruefkosten()
             self.los.enable()
 
     async def _erzeuge(self) -> None:
         if self.vorhaben is None:
             return
         v, e = self.vorhaben, self.e
-        erg, ordner = await run.io_bound(lambda: dienst.erstelle(e, v, dienst.zugang(e)))
+        erg, ordner = await run.io_bound(lambda: dienst.erstelle(e, v, dienst.zugang(e), pruefen=e.pruefen))
         text = txt("Fertig, aus dem Speicher ohne neue Kosten.") if erg.aus_speicher else txt("Fertig. Kosten: {kosten}.", kosten=geld(erg.kosten))
         if erg.fehlend:
             text += txt(" {fehlend} Folien waren unvollständig und fehlen.", fehlend=erg.fehlend) if v.art is FOLIEN else txt(" {fehlend} Aufgaben waren unvollständig und fehlen.", fehlend=erg.fehlend)
         ui.notify(text, type="positive")
+        if erg.pruef_fehler:
+            melde_fehler(txt("Die KI-Prüfung ist nicht gelungen: {grund}", grund=erg.pruef_fehler))
         self._zeige_verbrauch()
         self.reiter.value = "Arbeitsblätter"
         self._oeffne(ordner)
@@ -280,6 +299,7 @@ class Oberflaeche:
             with ui.row().classes("w-full no-wrap items-start"):
                 self.bilder = ui.column().classes("w-3/5")
                 with ui.column().classes("w-2/5 gap-2"):
+                    self._pruefbereich(blatt, self._speichere)
                     for i, a in enumerate(blatt.aufgaben):
                         with ui.card().classes("w-full q-py-sm"), ui.row().classes("w-full items-center no-wrap"):
                             ui.label(txt("Aufgabe {nummer}: {titel}", nummer=i + 1, titel=a.titel)).classes("grow")
@@ -319,9 +339,7 @@ class Oberflaeche:
 
     async def _loesche(self, i: int) -> None:
         if await frage_loeschen(txt("Aufgabe {nummer} für alle Niveaus löschen?", nummer=i + 1)):
-            neu = self.blatt.model_copy(deep=True)
-            del neu.aufgaben[i]
-            await self._speichere(neu)
+            await self._speichere(pruefung.ohne_teil(self.blatt, i))
 
     def _bearbeite(self, i: int) -> None:
         a: Aufgabe = self.blatt.aufgaben[i].model_copy(deep=True)
@@ -375,6 +393,75 @@ class Oberflaeche:
 
         items()
 
+    # --- KI-Prüfung ---
+
+    def _pruefbereich(self, werk: Blatt | Foliensatz, speichere: Callable[[Blatt | Foliensatz], Awaitable[bool]]) -> None:
+        """Befunde der KI-Prüfung mit Knöpfen zum Übernehmen und Verwerfen, dazu der Knopf für eine neue Prüfung."""
+        ordner = self.ordner
+
+        async def verwirf(b: Befund) -> None:
+            try:
+                await run.io_bound(dienst.speichere_quelle, ordner, pruefung.verwirf(werk, b))
+            except OSError as x:
+                melde_fehler(str(x))
+                return
+            self._oeffne(ordner)
+
+        with ui.card().classes("w-full q-py-sm"):
+            with ui.row().classes("w-full items-center no-wrap"):
+                ui.label(txt("KI-Prüfung")).classes("font-bold grow")
+                knopf = ui.button(txt("Noch einmal prüfen") if werk.pruefung else txt("Prüfen lassen"), icon="fact_check", on_click=lambda: self.arbeite(knopf, lambda: self._pruefe(ordner))).props("flat dense no-caps")
+            if not werk.pruefung:
+                ui.label(txt("Eine KI sucht Fehler in Inhalt und Lösungen. Du entscheidest über jeden Hinweis.")).classes("text-caption text-grey-7")
+                return
+            befunde = pruefung.offene(werk)
+            if pruefung.geaendert(werk):
+                ui.label(txt("Seit der Prüfung wurde etwas geändert.")).classes("text-caption text-grey-7")
+            if not befunde:
+                ui.label(txt("Keine offenen Hinweise. Bitte trotzdem selbst prüfen.")).classes("text-caption text-grey-7")
+            for i, b in enumerate(befunde, 1):
+                ui.separator()
+                with ui.column().classes("w-full gap-1"):
+                    ui.label(pruefung.ort(werk, b)).classes("font-bold text-body2")
+                    ui.label(klartext(b.problem))
+                    if b.neu:
+                        ui.label(txt("Vorschlag: {neu}", neu=klartext(b.neu))).classes("whitespace-pre-wrap text-primary")
+                    with ui.row():
+                        if b.neu:
+                            ui.button(txt("Übernehmen"), on_click=lambda b=b: speichere(pruefung.uebernimm(werk, b))).props("dense outline no-caps").mark(f"uebernehmen-{i}")
+                        ui.button(txt("Verwerfen"), on_click=lambda b=b: verwirf(b)).props("dense flat no-caps").mark(f"verwerfen-{i}")
+
+    async def _pruefe(self, ordner: Path) -> None:
+        z = await run.io_bound(dienst.zugang, self.e)
+        v = await run.io_bound(lambda: erzeugen.plane_pruefung(self.e, z, erzeugen.lies_werk(ordner)))
+        # Das Fenster bleibt bis zum Ende offen, damit niemand gleichzeitig dasselbe Blatt ändert.
+        with ui.dialog().props("persistent") as d, ui.card().classes("w-full").style("max-width: 700px"):
+            ui.label(txt("Von der KI prüfen lassen")).classes("text-lg font-bold")
+            ui.label(txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id))
+            with ui.expansion(txt("Was wird gesendet?")).classes("w-full"):
+                ui.label(v.anfrage).classes("whitespace-pre-wrap text-caption")
+                ui.label(v.art.regeln).classes("whitespace-pre-wrap text-caption text-grey-7")
+            with ui.row() as knoepfe:
+                ui.button(txt("Prüfung starten"), on_click=lambda: d.submit(True)).props("no-caps")
+                ui.button(txt("Abbrechen"), on_click=lambda: d.submit(False)).props("flat no-caps")
+            laeuft = ui.row().classes("items-center")
+            with laeuft:
+                ui.spinner()
+                ui.label(txt("Die KI prüft …"))
+            laeuft.visible = False
+        try:
+            if not await d:
+                return
+            knoepfe.visible, laeuft.visible = False, True
+            d.open()
+            _, kosten, _ = await run.io_bound(lambda: dienst.pruefe(self.e, ordner, z, v, frisch=True))
+        finally:
+            d.close()
+            self._zeige_verbrauch()
+        ui.notify(txt("Geprüft. Kosten: {kosten}.", kosten=geld(kosten)), type="positive")
+        if self.ordner == ordner:
+            self._oeffne(ordner)
+
     # --- Folien ---
 
     def _oeffne_folien(self, ordner: Path) -> None:
@@ -397,6 +484,7 @@ class Oberflaeche:
             with ui.row().classes("w-full no-wrap items-start"):
                 bilder = ui.column().classes("w-3/5")
                 with ui.column().classes("w-2/5 gap-2"):
+                    self._pruefbereich(satz_, self._speichere_folien)
                     for i, (nr, f) in enumerate(zip(folien.nummern(satz_), satz_.folien, strict=True)):
                         with ui.card().classes("w-full q-py-sm"), ui.row().classes("w-full items-center no-wrap"):
                             ui.label(txt("Folie {nummer}: {titel}", nummer=nr, titel=f.titel)).classes("grow")
@@ -435,9 +523,7 @@ class Oberflaeche:
 
     async def _loesche_folie(self, s: Foliensatz, i: int, nr: int) -> None:
         if await frage_loeschen(txt("Folie {nummer} löschen?", nummer=nr)):
-            neu = s.model_copy(deep=True)
-            del neu.folien[i]
-            await self._speichere_folien(neu)
+            await self._speichere_folien(pruefung.ohne_teil(s, i))
 
     def _bearbeite_folie(self, s: Foliensatz, i: int, nr: int) -> None:
         f: Folie = s.folien[i].model_copy(deep=True)
@@ -570,6 +656,31 @@ class Oberflaeche:
                 ui.notify(txt("Gespeichert."), type="positive")
 
             ui.button(txt("Speichern"), on_click=speichern).props("no-caps")
+        with ui.card().classes("w-full"):
+            ui.label(txt("KI-Prüfung")).classes("font-bold")
+            ui.label(txt("Hier steht, worauf die KI beim Prüfen achten soll. Was unter Lösungen steht, gilt auch für die Lösungen auf Folien.")).classes("text-caption text-grey-7")
+            standard = {"pruefung_blatt": pruefung.BESCHREIBUNG_BLATT, "pruefung_loesungen": pruefung.BESCHREIBUNG_LOESUNGEN, "pruefung_folien": pruefung.BESCHREIBUNG_FOLIEN}
+            namen = {"pruefung_blatt": txt("Arbeitsblätter"), "pruefung_loesungen": txt("Lösungen"), "pruefung_folien": txt("Folien")}
+            felder = {k: ui.textarea(namen[k], value=getattr(self.e, k) or standard[k]).props("autogrow maxlength=3000").classes("w-full").mark(k) for k in standard}
+
+            def speichere_beschreibungen() -> None:
+                # Unverändertes bleibt leer, damit spätere Verbesserungen der mitgelieferten Beschreibung ankommen.
+                neu = {k: "" if (t := (f.value or "").strip()) == standard[k] else t for k, f in felder.items()}
+                self.e = self.e.model_copy(update=neu)
+                ein.speichere(self.e)
+                for k, f in felder.items():
+                    f.value = neu[k] or standard[k]
+                self._veraltet()
+                ui.notify(txt("Gespeichert."), type="positive")
+
+            def setze_zurueck() -> None:
+                for k, f in felder.items():
+                    f.value = standard[k]
+                speichere_beschreibungen()
+
+            with ui.row():
+                ui.button(txt("Beschreibungen speichern"), on_click=speichere_beschreibungen).props("no-caps")
+                ui.button(txt("Mitgelieferte wiederherstellen"), on_click=setze_zurueck).props("flat no-caps")
         self._zeige_verbrauch()
 
     def _zeige_suchart(self) -> None:

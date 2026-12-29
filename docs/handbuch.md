@@ -4,7 +4,7 @@
 
 Mit „Übungsblatt“ erstellst du neue Arbeitsblätter aus deinen vorhandenen Arbeitsblättern und dem Bildungsplan Baden-Württemberg. Du beschreibst, was entstehen soll, und bekommst je ein PDF für die Niveaus G, M und E und ein PDF mit allen Lösungen. Auf demselben Weg entstehen [Folien](#folien-erstellen) für eine Stunde, als PowerPoint und PDF.
 
-**Inhalt:** [Überblick](#überblick) · [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Folien erstellen](#folien-erstellen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)
+**Inhalt:** [Überblick](#überblick) · [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Folien erstellen](#folien-erstellen) · [KI-Prüfung](#von-der-ki-prüfen-lassen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)
 
 > **Prüfe jedes Blatt vor dem Einsatz.** Die Aufgaben und Lösungen schreibt eine KI, und sie macht Fehler. Die App rechnet nur einfache Rechenaufgaben selbst nach.
 >
@@ -18,9 +18,9 @@ So entsteht ein Arbeitsblatt:
 2. **Wunsch:** Du schreibst, was entstehen soll, und wählst Fach, Klasse und Niveaus.
 3. **Auswahl:** Die App sucht dazu Standards aus dem Bildungsplan und ähnliche Aufgaben aus deiner Sammlung. Du siehst den Preis und änderst die Auswahl, wenn etwas nicht passt.
 4. **Erzeugen:** Die KI schreibt neue Aufgaben mit Lösungen. Deine Aufgaben dienen ihr als Vorbild.
-5. **Prüfen:** Du siehst dir das Blatt an, verbesserst einzelne Aufgaben und druckst die PDFs.
+5. **Prüfen:** Wenn du möchtest, [prüft die KI das Ergebnis](#von-der-ki-prüfen-lassen). Du siehst dir das Blatt an, verbesserst einzelne Aufgaben und druckst die PDFs.
 
-Einlesen, Suchen und PDFs laufen auf deinem Mac, auch die [Suche nach Bedeutung](#4-suche-nach-bedeutung-einschalten-freiwillig). Nur beim Erzeugen geht eine Anfrage an die KI.
+Einlesen, Suchen und PDFs laufen auf deinem Mac, auch die [Suche nach Bedeutung](#4-suche-nach-bedeutung-einschalten-freiwillig). Nur beim Erzeugen und bei der KI-Prüfung geht eine Anfrage an die KI.
 
 ## Das brauchst du
 
@@ -126,6 +126,8 @@ Die App schlägt Standards aus dem Bildungsplan und passende Aufgaben aus deiner
 - Neben dem Knopf stehen die geschätzten und die höchsten Kosten für eine Anfrage.
 - Unter **Was wird gesendet?** steht deine Anfrage im vollen Wortlaut. Dazu kommen nur noch feste Regeln für die KI.
 
+Kreuzt du **Danach von der KI prüfen lassen** an, folgt eine [Prüfung](#von-der-ki-prüfen-lassen). Der Preis dafür steht daneben, und die App merkt sich deine Wahl.
+
 Klicke auf **Arbeitsblatt erzeugen**. Das kann eine Weile dauern.
 
 ### 3. Ansehen und prüfen
@@ -156,7 +158,7 @@ Schalte danach **Lösungen** wieder ein und sieh nach, ob alles richtig aussieht
 
 ### 5. Drucken
 
-Klicke auf **Ordner mit PDFs öffnen**. Dort liegt für jedes gewählte Niveau ein PDF, zum Beispiel `G.pdf`, und dazu `Lösungen.pdf` für alle Niveaus. Öffne ein PDF mit einem Doppelklick und drucke es mit ⌘ + P.
+Klicke auf **Ordner mit PDFs öffnen**. Dort liegt für jedes gewählte Niveau ein PDF, zum Beispiel `G.pdf`, und dazu als eigene Datei `Lösungen.pdf` mit den Lösungen für alle Niveaus. Öffne ein PDF mit einem Doppelklick und drucke es mit ⌘ + P.
 
 Frühere Blätter findest du in der App links unter **Arbeitsblätter** und im Finder in deinem Benutzerordner unter `Unterricht/material/`.
 
@@ -181,9 +183,32 @@ Formeln schreibst du wie bei den [Arbeitsblättern](#4-verbessern). Manche Progr
 
 Wie alles, was die KI schreibt, musst du auch die Folien vor dem Einsatz prüfen. Fertige Folien stehen links unter **Arbeitsblätter**.
 
+## Von der KI prüfen lassen
+
+Bei der Prüfung sucht die KI Fehler in einem Arbeitsblatt oder in Folien. Sie löst die Aufgaben selbst und vergleicht ihre Ergebnisse mit den Lösungen, auch bei Textaufgaben. Das kostet eine weitere Anfrage. Es gibt zwei Wege:
+
+- **Gleich nach dem Erzeugen:** Kreuze vorher **Danach von der KI prüfen lassen** an.
+- **Später:** Öffne das fertige Blatt oder die Folien und klicke auf **Prüfen lassen**. Die App zeigt den Preis und was gesendet wird. Klicke auf **Prüfung starten**. Nach Änderungen kannst du **Noch einmal prüfen** wählen.
+
+![Hinweise der Prüfung neben dem Arbeitsblatt](bilder/9-pruefung.png)
+
+Jeder Hinweis nennt die Stelle und das Problem. Es ändert sich nichts, bis du entscheidest:
+
+- **Übernehmen** setzt den Vorschlag ein und erstellt die Dateien neu, auch die Lösungen. Das kostet nichts.
+- **Verwerfen** entfernt den Hinweis.
+- Gibt es keinen Vorschlag, verbessere die Aufgabe selbst mit dem Stift und verwirf danach den Hinweis.
+
+Änderst du einen Text, um den es in einem Hinweis geht, verschwindet der Hinweis. Auch die Prüfung übersieht Fehler, und manchmal beanstandet sie etwas Richtiges. Prüfe deshalb trotzdem alles selbst. Sie sieht nur, was in der App gespeichert ist, nicht deine Änderungen in PowerPoint.
+
+### Festlegen, worauf die KI achtet
+
+Unter **Einstellungen** steht im Abschnitt **KI-Prüfung** je eine Beschreibung für Arbeitsblätter, Lösungen und Folien. Ändere sie, wie du möchtest, zum Beispiel „Achte auf einfache Sprache für Kinder, die Deutsch lernen“. Klicke dann auf **Beschreibungen speichern**. **Mitgelieferte wiederherstellen** holt die ursprünglichen Texte zurück.
+
+![Beschreibungen für die Prüfung in den Einstellungen](bilder/10-beschreibungen.png)
+
 ## Datenschutz und Urheberrecht
 
-- **An die KI gehen nur:** dein Wunsch, Fach, Klasse, Niveaus, Zahl der Aufgaben oder Folien, die angekreuzten Standards und Vorlagen und feste Regeln für die KI. Fragt die App wegen fehlender Aufgaben noch einmal nach, sendet sie auch die Titel der schon fertigen Aufgaben. Bei Folien ist es genauso. Alles geht an den Dienst, den du gewählt hast.
+- **An die KI gehen nur:** dein Wunsch, Fach, Klasse, Niveaus, Zahl der Aufgaben oder Folien, die angekreuzten Standards und Vorlagen und feste Regeln für die KI. Fragt die App wegen fehlender Aufgaben noch einmal nach, sendet sie auch die Titel der schon fertigen Aufgaben. Bei Folien ist es genauso. Für eine Prüfung sendet sie das fertige Blatt oder die Folien mit Lösungen, die Standards, deinen Wunsch und deine Beschreibung der Prüfung. Alles geht an den Dienst, den du gewählt hast.
 - **Die Suche nach Bedeutung sendet nichts.** Nur das Sprachmodell wird einmal von huggingface.co geladen.
 - **Schreibe nichts über Schülerinnen und Schüler in den Wunsch.** Sieh vor dem Erzeugen unter **Was wird gesendet?** nach, ob in den Vorlagen Namen stehen. Die App entfernt sie nicht.
 - **Urheberrecht:** Die App prüft nicht, ob du eine Vorlage an eine KI senden darfst. Das entscheidest du, zum Beispiel bei Seiten aus einem Schulbuch. Kreuze nur an, was du senden darfst.
@@ -192,7 +217,7 @@ Wie alles, was die KI schreibt, musst du auch die Folien vor dem Einsatz prüfen
 
 ## Kosten
 
-Bildungsplan, Einlesen, Suchen, Bearbeiten und PDFs kosten nichts. Nur **Arbeitsblatt erzeugen** und **Folien erzeugen** kosten Geld, je eine Anfrage. Den geschätzten Preis siehst du vorher neben dem Knopf. Der Preis im Bild oben ist nur ein Beispiel. Fehlen in der Antwort Aufgaben oder Folien, fragt die App höchstens einmal nach. Das kostet zusätzlich, im ungünstigsten Fall noch einmal so viel.
+Bildungsplan, Einlesen, Suchen, Bearbeiten und PDFs kosten nichts. Nur **Arbeitsblatt erzeugen** und **Folien erzeugen** kosten Geld, je eine Anfrage, und eine [Prüfung](#von-der-ki-prüfen-lassen) kostet eine weitere. Den geschätzten Preis siehst du vorher neben dem Knopf. Der Preis im Bild oben ist nur ein Beispiel. Fehlen in der Antwort Aufgaben oder Folien, fragt die App höchstens einmal nach. Das kostet zusätzlich, im ungünstigsten Fall noch einmal so viel.
 
 Könnte eine Anfrage die Monatsgrenze überschreiten, wird sie nicht gesendet. Den Verbrauch siehst du unter **Einstellungen**. Schickst du genau dieselbe Anfrage noch einmal, bekommst du kostenlos eine Kopie des ersten Blatts ohne deine Änderungen. Hatten beim ersten Mal Aufgaben gefehlt, wird neu gesendet. Für neue Aufgaben ändere den Wunsch ein wenig.
 
@@ -212,6 +237,7 @@ Könnte eine Anfrage die Monatsgrenze überschreiten, wird sie nicht gesendet. D
 | Meine Aufgabe erscheint nicht als Vorlage. | Prüfe unter **Sammlung** Fach und Klasse. Beim Fach muss `Mathematik` oder `M` stehen, nicht „Mathe“. Nenne im Wunsch ein Wort, das in der Aufgabe vorkommt, oder schalte die [Suche nach Bedeutung](#4-suche-nach-bedeutung-einschalten-freiwillig) ein. |
 | „Das Sprachmodell lässt sich nicht laden“ | Prüfe die Internetverbindung und klicke noch einmal auf **Laden und einschalten**. Ein Schulnetz kann huggingface.co sperren. Versuche es dann zu Hause. |
 | „hat den Schlüssel nicht angenommen“ | Kopiere den Schlüssel noch einmal. Prüfe, ob in der App der richtige Dienst gewählt ist. |
+| „Die KI-Prüfung ist nicht gelungen“ | Dein Blatt ist gespeichert. Der Grund steht dahinter. Öffne das Blatt und klicke auf **Prüfen lassen**, um es noch einmal zu versuchen. |
 | Mein Fach fehlt in der Liste. | Manche Fassungen gibt es nur als PDF. Sie lassen sich noch nicht laden. |
 
 Bilder und Zeichnungen aus deinen Blättern übernimmt die App nicht, und sie kann auch keine erzeugen.
@@ -235,12 +261,15 @@ uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 | `uebung neu … --frisch` | erzeugt auch bei gleicher Anfrage ein neues Blatt |
 | `uebung neu … --standard "3.1.1 (16)" --aufgabe 12` | bestimmt Standard und Vorlage selbst |
 | `uebung folien … --vorschau` | zeigt die Anfrage für Folien. `--frisch`, `--standard` und `--aufgabe` gehen hier auch. |
+| `uebung neu … --pruefen` | lässt das Ergebnis danach von der KI prüfen. Geht auch bei `uebung folien` und `uebung los`. |
+| `uebung pruefen ORDNER` | lässt ein fertiges Blatt oder Folien prüfen. `--vorschau` zeigt nur die Anfrage. |
 | `uebung sammlung brüche` | sucht Aufgaben und zeigt ihre Nummern |
 | `uebung entfernen ORDNER` | nimmt Dateien aus der Sammlung, löscht sie aber nicht |
 | `uebung plan suchen "Flächeninhalt" --fach M` | sucht Standards |
 | `uebung pdf ORDNER` | erstellt die PDFs eines Blatts oder die Dateien der Folien neu |
 | `uebung einstellen --sprache en` | zeigt Meldungen auf Englisch |
 | `uebung einstellen --suche lokal` | schaltet die Suche nach Bedeutung ein, `--suche wort` wieder aus |
+| `uebung einstellen --pruefen` | lässt neue Arbeitsblätter und Folien immer prüfen, `--nicht-pruefen` schaltet das aus |
 | `uebung modelle` | zeigt KI-Modelle mit Preis |
 | `uebung einstellen --modell NAME` | wählt ein anderes Modell |
 | `uebung einstellen --ordner ORDNER` | legt Arbeitsblätter, Bildungspläne und Layouts woanders ab als in `~/Unterricht`. Vorhandenes musst du selbst verschieben. |

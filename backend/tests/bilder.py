@@ -81,6 +81,18 @@ def nimm_auf(p: Page) -> None:
     bild("7-bearbeiten")
 
     p.get_by_role("button", name=text("Abbrechen"), exact=True).click()
+    # Die Namen der Knöpfe enthalten auch ihr Symbol.
+    p.get_by_role("button", name=text("Prüfen lassen")).click()
+    knopf("Prüfung starten")
+    p.get_by_role("button", name=text("Übernehmen"), exact=True).wait_for()
+    p.locator(".q-img__image").first.wait_for()
+    p.wait_for_function("!document.querySelector('.q-notification')")
+    bild("9-pruefung")
+
+    reiter("Einstellungen")
+    p.get_by_role("button", name=text("Beschreibungen speichern"), exact=True).scroll_into_view_if_needed()
+    bild("10-beschreibungen")
+
     reiter("Neues Blatt")
     knopf("Folien")
     p.get_by_label(text("Was soll entstehen?")).fill("Brüche addieren")

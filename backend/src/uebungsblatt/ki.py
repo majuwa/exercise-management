@@ -48,11 +48,17 @@ class Inhalt:
     vorlagen: list[str] = field(default_factory=list)
 
 
+def schreibe_kopf(fach: str, klasse: str, niveaus: list[Niveau], standards: list[Bezug]) -> list[str]:
+    """Die Absätze, mit denen jede Anfrage beginnt."""
+    kopf = ", ".join(filter(None, [fach, f"Klasse {klasse}" if klasse else ""]))
+    aus = [f"{kopf}. Niveaus: {', '.join(niveaus)}."]
+    if standards:
+        aus.append("Standards:\n" + "\n".join(f"- {s.bezug}: {_nach_niveau(s.texte, niveaus)}" for s in standards))
+    return aus
+
+
 def schreibe_anfrage(i: Inhalt, art: "Art | None" = None) -> str:
-    kopf = ", ".join(filter(None, [i.fach, f"Klasse {i.klasse}" if i.klasse else ""]))
-    aus = [f"{kopf}. Niveaus: {', '.join(i.niveaus)}."]
-    if i.standards:
-        aus.append("Standards:\n" + "\n".join(f"- {s.bezug}: {_nach_niveau(s.texte, i.niveaus)}" for s in i.standards))
+    aus = schreibe_kopf(i.fach, i.klasse, i.niveaus, i.standards)
     if i.vorlagen:
         aus.append("Vorlagen:\n" + "\n".join(f'"""\n{v}\n"""' for v in i.vorlagen))
     aus.append(f"Wunsch der Lehrkraft: {i.wunsch.strip()}")
@@ -72,12 +78,12 @@ def _nach_niveau(texte: dict[Niveau, str], niveaus: list[Niveau]) -> str:
     return " ".join(f"[{'/'.join(n)}] {t}" for t, n in gruppen.items())
 
 
-def _objekt(**p: Any) -> dict[str, Any]:
+def objekt(**p: Any) -> dict[str, Any]:
     return {"type": "object", "properties": p, "required": list(p), "additionalProperties": False}
 
 
 def schema(niveaus: list[Niveau]) -> dict[str, Any]:
-    objekt, text = _objekt, {"type": "string"}
+    text = {"type": "string"}
     teil = objekt(zusatz=text, items={"type": "array", "items": objekt(f=text, l=text)})
     aufgabe = objekt(titel=text, auftrag=text, zeilen={"type": "integer"}, niveaus=objekt(**dict.fromkeys(niveaus, teil)))
     return objekt(titel=text, aufgaben={"type": "array", "items": aufgabe})
@@ -86,20 +92,24 @@ def schema(niveaus: list[Niveau]) -> dict[str, Any]:
 def schema_folien(niveaus: list[Niveau]) -> dict[str, Any]:
     text = {"type": "string"}
     # Aufgaben als flache Liste, damit Folien ohne Aufgaben nur eine leere Liste kosten.
-    aufgabe = _objekt(niveau={"type": "string", "enum": list(niveaus)}, f=text, l=text)
-    folie = _objekt(art={"type": "string", "enum": ["frage", "erklaerung", "beispiel", "aufgaben", "merke"]}, titel=text,
+    aufgabe = objekt(niveau={"type": "string", "enum": list(niveaus)}, f=text, l=text)
+    folie = objekt(art={"type": "string", "enum": ["frage", "erklaerung", "beispiel", "aufgaben", "merke"]}, titel=text,
                     punkte={"type": "array", "items": text}, aufgaben={"type": "array", "items": aufgabe}, notiz=text)
-    return _objekt(titel=text, folien={"type": "array", "items": folie})
+    return objekt(titel=text, folien={"type": "array", "items": folie})
+
+
+def lies_objekt(roh: str) -> dict[str, Any]:
+    """Das JSON-Objekt aus der Antwort, auch mit Text darum herum. Unlesbares ergibt ein leeres."""
+    try:
+        daten = json.loads(roh[roh.index("{"):roh.rindex("}") + 1])
+    except ValueError:
+        return {}
+    return daten if isinstance(daten, dict) else {}
 
 
 def _lies_json(roh: str, name: str) -> tuple[str, list]:
     """Titel und Liste aus der Antwort. Unlesbares ergibt eine leere Liste."""
-    try:
-        daten = json.loads(roh[roh.index("{"):roh.rindex("}") + 1])
-    except ValueError:
-        return "", []
-    if not isinstance(daten, dict):
-        return "", []
+    daten = lies_objekt(roh)
     titel, liste = daten.get("titel"), daten.get(name)
     return titel.strip() if isinstance(titel, str) else "", liste if isinstance(liste, list) else []
 
@@ -134,7 +144,7 @@ def lies_folien(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list
 
 @dataclass(frozen=True)
 class Art:
-    """Was entstehen soll: Arbeitsblatt oder Folien."""
+    """Was entstehen soll: Arbeitsblatt, Folien oder die Prüfung davon (siehe pruefung.py)."""
 
     name: str
     regeln: str

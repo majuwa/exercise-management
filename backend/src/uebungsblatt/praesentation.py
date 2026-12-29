@@ -97,20 +97,20 @@ def _ebene(groesse: int, farbe: str | None = None, fett: bool = False):
     return e
 
 
-def _nur_text(text: str) -> str:
-    """Titel bleiben reiner Text, damit PowerPoint sie in der Gliederung zeigt."""
+def klartext(text: str) -> str:
+    """Text mit lesbaren Formeln, zum Beispiel 1/2. Titel brauchen ihn, damit PowerPoint sie in der Gliederung zeigt."""
     return "".join(latex_nach_text(t["latex"]) if t["art"] == "formel" else t["wert"] for t in zerlege_text(text))
 
 
 def _titelseite(p, seite: Seite) -> None:
     f = p.slides.add_slide(p.slide_layouts[0])
-    f.shapes.title.text = _nur_text(seite.titel)
+    f.shapes.title.text = klartext(seite.titel)
     f.placeholders[1].text = seite.untertitel
 
 
 def _seite(p, seite: Seite) -> None:
     f = p.slides.add_slide(p.slide_layouts[5 if seite.spalten else 1])
-    f.shapes.title.text = _nur_text(seite.titel)
+    f.shapes.title.text = klartext(seite.titel)
     if seite.notiz:
         f.notes_slide.notes_text_frame.text = seite.notiz
     if not seite.spalten:

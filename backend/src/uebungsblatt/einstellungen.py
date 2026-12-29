@@ -22,6 +22,11 @@ class Einstellungen(BaseModel):
     layout: str = "standard"
     sprache: Literal["de", "en"] = "de"
     suche: Literal["wort", "lokal"] = "wort"
+    pruefen: bool = False
+    # Worauf die KI-Prüfung achten soll. Leer heißt: die mitgelieferte Beschreibung.
+    pruefung_blatt: str = ""
+    pruefung_loesungen: str = ""
+    pruefung_folien: str = ""
 
     @property
     def pfad(self) -> Path:

@@ -6,7 +6,7 @@
 
 The app starts in German. You switch it to English in the [first step of the setup](#1-switch-to-english). The worksheets and the commands for the Terminal stay in German.
 
-**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Create slides](#create-slides) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
+**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Create slides](#create-slides) · [AI review](#have-it-reviewed-by-the-ai) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
 
 > **Check every worksheet before you use it.** An AI writes the tasks and solutions, and it makes mistakes. The app only recalculates simple arithmetic itself.
 >
@@ -20,9 +20,9 @@ This is how a worksheet is made:
 2. **Request:** You write what you want and choose subject, class and levels.
 3. **Selection:** The app looks for matching standards in the curriculum and similar tasks in your collection. You see the price and change the selection if something does not fit.
 4. **Creation:** The AI writes new tasks with solutions. Your tasks serve as examples.
-5. **Checking:** You look at the worksheet, improve single tasks and print the PDFs.
+5. **Checking:** If you like, the AI [reviews the result](#have-it-reviewed-by-the-ai). You look at the worksheet, improve single tasks and print the PDFs.
 
-Reading, searching and making PDFs happen on your Mac, also with the [search by meaning](#5-turn-on-search-by-meaning-optional). A request goes to the AI only when you create a worksheet.
+Reading, searching and making PDFs happen on your Mac, also with the [search by meaning](#5-turn-on-search-by-meaning-optional). A request goes to the AI only when you create or review something.
 
 ## What you need
 
@@ -130,6 +130,8 @@ The app suggests standards from the curriculum and matching tasks from your coll
 - Next to the button you see the estimated and the highest cost of one request.
 - **What is sent?** shows the full text of your request. Only fixed rules for the AI are added to it.
 
+If you tick **Then have it reviewed by the AI**, a [review](#have-it-reviewed-by-the-ai) follows. Its price appears next to the box, and the app remembers your choice.
+
 Click **Create worksheet**. This can take a while.
 
 ### 3. View and check it
@@ -160,7 +162,7 @@ Then switch **Solutions** on again and check that everything looks right. If you
 
 ### 5. Print it
 
-Click **Open folder with PDFs**. It contains a PDF for each level you chose, for example `G.pdf`, and `Lösungen.pdf` with the solutions for all levels. Double-click a PDF to open it and print it with ⌘ + P.
+Click **Open folder with PDFs**. It contains a PDF for each level you chose, for example `G.pdf`, and `Lösungen.pdf`, a separate file with the solutions for all levels. Double-click a PDF to open it and print it with ⌘ + P.
 
 You find earlier worksheets in the app under **Worksheets** on the left, and in the Finder in your home folder under `Unterricht/material/`.
 
@@ -185,9 +187,32 @@ You write formulas as in [worksheets](#4-improve-it). Some programs do not show 
 
 Like everything the AI writes, you have to check the slides before you use them. Finished slides are listed under **Worksheets** on the left.
 
+## Have it reviewed by the AI
+
+In a review, the AI looks for mistakes in a worksheet or in slides. It solves the tasks itself and compares its results with the solutions, also for word problems. This costs one more request. There are two ways:
+
+- **Right after creating:** Tick **Then have it reviewed by the AI** before you create the worksheet or slides.
+- **Later:** Open the finished worksheet or slides and click **Start review**. The app shows the price and what is sent. Click **Send for review**. After changes, you can click **Review again**.
+
+![Findings of a review next to the worksheet](bilder/en/9-pruefung.png)
+
+Each finding names the place and the problem. Nothing changes until you decide:
+
+- **Accept** puts the suggestion into the worksheet or slides and makes the files again, including the solutions. This is free.
+- **Dismiss** removes the finding.
+- If there is no suggestion, improve the task yourself with the pencil and then dismiss the finding.
+
+If you change a text that a finding refers to, the finding disappears. The review also misses mistakes and sometimes objects to something that is right. So check everything yourself anyway. It only sees what is saved in the app, not your changes in PowerPoint.
+
+### Set what the AI looks for
+
+Under **Settings**, the section **AI review** has a description each for worksheets, solutions and slides. Change them as you like, for example "Achte auf einfache Sprache für Kinder, die Deutsch lernen" (look for simple language for children learning German). Then click **Save descriptions**. **Restore built-in ones** brings back the original texts.
+
+![Descriptions for the review in the settings](bilder/en/10-beschreibungen.png)
+
 ## Privacy and copyright
 
-- **Only this is sent to the AI:** your description, subject, class, levels, number of tasks or slides, the ticked standards and templates, and fixed rules for the AI. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. The same applies to slides. Everything goes to the service you chose.
+- **Only this is sent to the AI:** your description, subject, class, levels, number of tasks or slides, the ticked standards and templates, and fixed rules for the AI. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. The same applies to slides. For a review, it sends the finished worksheet or slides with solutions, the standards, your description of the worksheet and your description of the review. Everything goes to the service you chose.
 - **The search by meaning sends nothing.** Only the language model is downloaded once, from huggingface.co.
 - **Do not write anything about pupils in the description.** Before you create a worksheet, check under **What is sent?** whether the templates contain names. The app does not remove them.
 - **Copyright:** The app does not check whether you may send a template to an AI. You decide this, for example for pages from a textbook. Only tick what you are allowed to send.
@@ -196,7 +221,7 @@ Like everything the AI writes, you have to check the slides before you use them.
 
 ## Costs
 
-Loading the curriculum, reading in files, searching, editing and making PDFs are free. Only **Create worksheet** and **Create slides** cost money, one request each. You see the estimated price next to the button first. The price in the picture above is only an example. If tasks or slides are missing from the answer, the app asks at most once more. This costs extra, at worst the same amount again.
+Loading the curriculum, reading in files, searching, editing and making PDFs are free. Only **Create worksheet** and **Create slides** cost money, one request each, and a [review](#have-it-reviewed-by-the-ai) costs one more. You see the estimated price next to the button first. The price in the picture above is only an example. If tasks or slides are missing from the answer, the app asks at most once more. This costs extra, at worst the same amount again.
 
 If a request could exceed the monthly limit, it is not sent. You can see what you have used under **Settings**. If you send exactly the same request again, you get a free copy of the first worksheet without your changes. If tasks were missing the first time, the request is sent again. For new tasks, change the description a little.
 
@@ -216,6 +241,7 @@ If a request could exceed the monthly limit, it is not sent. You can see what yo
 | My task is not offered as a template. | Check subject and class under **Collection**. The subject must be `Mathematik` or `M`, not "Mathe" or "Maths". Use a word in your description that appears in the task, or turn on the [search by meaning](#5-turn-on-search-by-meaning-optional). |
 | "The language model cannot be loaded" | Check the internet connection and click **Load and turn on** again. A school network may block huggingface.co. Then try it at home. |
 | "did not accept the key" | Copy the key again. Check that the right service is chosen in the app. |
+| "The AI review did not work" | Your worksheet is saved. The reason follows in the message. Open the worksheet and click **Start review** to try again. |
 | My subject is not in the list. | Some versions exist only as PDF. They cannot be loaded yet. |
 
 The app does not take over pictures and drawings from your worksheets, and it cannot create any.
@@ -239,12 +265,15 @@ uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 | `uebung neu … --frisch` | creates a new worksheet even for the same request |
 | `uebung neu … --standard "3.1.1 (16)" --aufgabe 12` | sets the standard and template yourself |
 | `uebung folien … --vorschau` | shows the request for slides. `--frisch`, `--standard` and `--aufgabe` work here too. |
+| `uebung neu … --pruefen` | has the result reviewed by the AI afterwards. Also works with `uebung folien` and `uebung los`. |
+| `uebung pruefen FOLDER` | has a finished worksheet or slides reviewed. `--vorschau` only shows the request. |
 | `uebung sammlung brüche` | searches for tasks and shows their numbers |
 | `uebung entfernen FOLDER` | takes files out of the collection without deleting them |
 | `uebung plan suchen "Flächeninhalt" --fach M` | searches for standards |
 | `uebung pdf FOLDER` | makes the PDFs of a worksheet or the files of a slide deck again |
 | `uebung einstellen --sprache en` | shows messages in English. The commands stay German. |
 | `uebung einstellen --suche lokal` | turns on the search by meaning; `--suche wort` turns it off |
+| `uebung einstellen --pruefen` | always has new worksheets and slides reviewed; `--nicht-pruefen` turns this off |
 | `uebung modelle` | shows AI models with prices |
 | `uebung einstellen --modell NAME` | chooses another model |
 | `uebung einstellen --ordner FOLDER` | keeps worksheets, curricula and layouts somewhere other than `~/Unterricht`. You have to move existing files yourself. |

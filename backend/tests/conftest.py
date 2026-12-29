@@ -27,6 +27,15 @@ def folie(titel: str, art: str = "erklaerung", niveaus: str = "GME", **rest) -> 
     return {"art": art, "titel": titel, "punkte": [r"Die Hälfte ist $\frac{1}{2}$."], "aufgaben": aufgaben if art == "aufgaben" else [], "notiz": f"Notiz zu {titel}"} | rest
 
 
+def befund(nr: int, feld: str = "sonst", neu: str = "", niveau: str = "alle", teil: int = 0, problem: str = "Das stimmt nicht.") -> dict:
+    return {"nr": nr, "niveau": niveau, "teil": teil, "feld": feld, "problem": problem, "neu": neu}
+
+
+def urteil(*befunde: dict) -> str:
+    """Antwort der KI-Prüfung."""
+    return json.dumps({"rechnung": "1/2; 7", "befunde": befunde})
+
+
 class FalscherAnbieter:
     """Beantwortet Anfragen wie Eden AI und merkt sich, was gesendet wurde."""
 

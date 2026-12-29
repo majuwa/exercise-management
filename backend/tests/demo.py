@@ -76,13 +76,27 @@ FOLIEN = [
 ]
 
 
+def _befund(nr: int, niveau: str, teil: int, feld: str, problem: str, neu: str = "") -> dict:
+    return {"nr": nr, "niveau": niveau, "teil": teil, "feld": feld, "problem": problem, "neu": neu}
+
+
+BEFUNDE = [
+    _befund(1, "G", 2, "loesung", "Die Nenner wurden mitaddiert. Richtig ist 4 Achtel, gekürzt ein Halb.", r"$\frac{1}{2}$"),
+    _befund(2, "M", 1, "sonst", "Mit nur einer Teilaufgabe übt Niveau M hier weniger als in den anderen Aufgaben."),
+]
+BEFUNDE_FOLIEN = [_befund(3, "alle", 2, "punkt", "Es fehlt, warum 4 der gemeinsame Nenner ist.", r"4 ist ein Vielfaches von 2, also gemeinsamer Nenner: $\frac{1}{2}=\frac{2}{4}$")]
+
+
 class DemoAnbieter(FalscherAnbieter):
-    """Antwortet auf jede Anfrage mit demselben Blatt oder denselben fünf Folien, gekürzt auf die gewünschte Zahl von Aufgaben."""
+    """Antwortet auf jede Anfrage mit demselben Blatt, denselben fünf Folien oder denselben Befunden, gekürzt auf die gewünschte Zahl von Aufgaben."""
 
     def __call__(self, r: httpx.Request) -> httpx.Response:
         if not r.url.path.endswith("/models"):
             felder = json.loads(r.content)["response_format"]["json_schema"]["schema"]["properties"]
-            if "folien" in felder:
+            if "befunde" in felder:
+                ist_folien = "punkt" in felder["befunde"]["items"]["properties"]["feld"]["enum"]
+                self.antworten.append(json.dumps({"rechnung": "", "befunde": BEFUNDE_FOLIEN if ist_folien else BEFUNDE}))
+            elif "folien" in felder:
                 niveaus = felder["folien"]["items"]["properties"]["aufgaben"]["items"]["properties"]["niveau"]["enum"]
                 self.antworten.append([f | {"aufgaben": [a for a in f["aufgaben"] if a["niveau"] in niveaus]} for f in FOLIEN])
             else:

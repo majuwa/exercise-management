@@ -7,7 +7,7 @@ from . import bildungsplan, erzeugen, praesentation, satz
 from . import einstellungen as ein
 from .bedeutung import Fortschritt, still
 from .ki import BLATT, Zugang
-from .modelle import Bildungsplan, Blatt, Fehler, Foliensatz
+from .modelle import Bildungsplan, Blatt, Fehler, Foliensatz, Pruefung
 from .sammlung import Bericht
 from .texte import txt
 
@@ -23,8 +23,8 @@ def pruefe_layout(e: ein.Einstellungen, layout: str) -> None:
         raise Fehler(txt("Das Layout „{layout}“ gibt es nicht. Vorhanden: {vorhanden}", layout=layout, vorhanden=', '.join(vorhanden)))
 
 
-def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False) -> tuple[erzeugen.Ergebnis, Path]:
-    """Erzeugt Arbeitsblatt oder Folien, legt sie ab und schreibt die fertigen Dateien."""
+def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False, pruefen: bool = False) -> tuple[erzeugen.Ergebnis, Path]:
+    """Erzeugt Arbeitsblatt oder Folien, legt sie ab, schreibt die fertigen Dateien und lässt sie, wenn gewünscht, von der KI prüfen."""
     layout = layout or e.layout
     # Vor dem Senden prüfen, damit ein fehlendes Layout kein Geld kostet. Folien benutzen keines.
     if v.art is BLATT:
@@ -35,7 +35,29 @@ def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str 
         speichere_folien(ordner, erg.werk)
     else:
         satz.setze(erg.werk, ordner, e.pfad, layout)
+    if pruefen:
+        # Alles Bezahlte liegt schon im Ordner. Misslingt die Prüfung, geht deshalb nichts verloren.
+        try:
+            erg.werk.pruefung, kosten, geschaetzt = pruefe(e, ordner, z, frisch=frisch)
+            erg.kosten += kosten
+            erg.geschaetzt |= geschaetzt
+            erg.aus_speicher &= not kosten
+        except Fehler as x:
+            erg.pruef_fehler = str(x)
     return erg, ordner
+
+
+def pruefe(e: ein.Einstellungen, ordner: Path, z: Zugang, v: erzeugen.Pruefvorhaben | None = None, frisch: bool = False) -> tuple[Pruefung, float, bool]:
+    """Lässt ein fertiges Blatt oder Folien von der KI prüfen und legt die Befunde dazu."""
+    p, kosten, geschaetzt = erzeugen.pruefe(v or erzeugen.plane_pruefung(e, z, erzeugen.lies_werk(ordner)), z, e.limit, frisch)
+    # Neu lesen, denn inzwischen kann jemand das Blatt geändert haben.
+    speichere_quelle(ordner, erzeugen.lies_werk(ordner).model_copy(update={"pruefung": p}))
+    return p, kosten, geschaetzt
+
+
+def speichere_quelle(ordner: Path, werk: Blatt | Foliensatz) -> None:
+    """Speichert nur die Quelle. Genügt, wenn sich an den fertigen Dateien nichts ändert."""
+    ein.schreibe_json(ordner / erzeugen.quelldatei(werk), werk.model_dump())
 
 
 def speichere_folien(ordner: Path, s: Foliensatz) -> Path:
