@@ -71,6 +71,29 @@ class Aufgabe(BaseModel):
     niveaus: dict[Niveau, NiveauTeil]
 
 
+Feld = Literal["titel", "auftrag", "zusatz", "punkt", "notiz", "frage", "loesung", "sonst"]
+
+
+class Befund(BaseModel):
+    """Ein Einwand der KI-Prüfung. nr und teil zählen ab 1, 0 heißt: das Ganze."""
+
+    nr: int = 0
+    niveau: Niveau | None = None
+    teil: int = 0
+    feld: Feld = "sonst"
+    problem: str
+    # Der beanstandete Text. Steht er nicht mehr an dieser Stelle, ist der Befund überholt.
+    alt: str = ""
+    # Vorschlag für das ganze Feld; leer, wenn es keinen gibt
+    neu: str = ""
+
+
+class Pruefung(BaseModel):
+    befunde: list[Befund]
+    # Prüfsumme des geprüften Inhalts
+    stand: str
+
+
 class Bezug(BaseModel):
     bezug: str
     texte: dict[Niveau, str]
@@ -86,6 +109,7 @@ class Blatt(BaseModel):
     vorlagen: list[str] = []
     aufgaben: list[Aufgabe]
     erstellt: str
+    pruefung: Pruefung | None = None
 
 
 FolienArt = Literal["frage", "erklaerung", "beispiel", "aufgaben", "merke"]
@@ -127,3 +151,4 @@ class Foliensatz(BaseModel):
     # Zuletzt geschriebene PowerPoint-Datei. Weicht die Prüfsumme ab, hat die Lehrkraft die Datei selbst geändert.
     pptx: str = "Folien.pptx"
     pptx_summe: str = ""
+    pruefung: Pruefung | None = None

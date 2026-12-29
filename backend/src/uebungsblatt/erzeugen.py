@@ -12,10 +12,11 @@ from typing import TypeVar
 from pydantic import ValidationError
 
 from . import einstellungen as ein
+from . import pruefung as pr
 from .bedeutung import Bedeutung
 from .bildungsplan import finde_standards, lade, nenne_standards, waehle_plan
-from .ki import BLATT, FOLIEN, Art, Inhalt, Modell, Zugang, schaetze, schreibe_anfrage
-from .modelle import Bezug, Bildungsplan, Blatt, Fehler, Foliensatz, Niveau
+from .ki import BLATT, FOLIEN, Antwort, Art, Inhalt, Modell, Zugang, schaetze, schreibe_anfrage
+from .modelle import Bezug, Bildungsplan, Blatt, Fehler, Foliensatz, Niveau, Pruefung
 from .sammlung import Sammlung, Treffer
 from .texte import geld, txt
 
@@ -38,6 +39,20 @@ class Vorhaben:
     grenze: int
     kosten: float
     kosten_max: float
+    # Erwartete und höchste Kosten einer anschließenden KI-Prüfung
+    pruefkosten: tuple[float, float]
+
+
+@dataclass
+class Pruefvorhaben:
+    """Wie Vorhaben, für die KI-Prüfung eines fertigen Blatts oder Foliensatzes."""
+
+    werk: Blatt | Foliensatz
+    art: Art
+    anfrage: str
+    modell: Modell
+    kosten: float
+    kosten_max: float
 
 
 @dataclass
@@ -47,6 +62,8 @@ class Ergebnis:
     geschaetzt: bool
     aus_speicher: bool
     fehlend: int
+    # Warum die gewünschte KI-Prüfung nicht gelungen ist
+    pruef_fehler: str = ""
 
 
 _je_ordner = cache(Bedeutung)
@@ -96,6 +113,13 @@ def vorschlaege(e: ein.Einstellungen, wunsch: str, *, fach: str, klasse: str, ni
     return finde_standards(plan, wunsch, klasse, niveaus, 8, bedeutung(e)), aufgaben[:12]
 
 
+def _waehle_modell(e: ein.Einstellungen, zugang: Zugang) -> Modell:
+    modell = next((m for m in zugang.modelle() if m.id == e.modell), None)
+    if modell is None:
+        raise Fehler(txt("Das Modell „{modell}“ ist bei {name} nicht verfügbar. Mit „uebung modelle“ siehst du die Auswahl.", modell=e.modell, name=zugang.name))
+    return modell
+
+
 def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau], anzahl: int,
           vorlagen: int = 3, aufgaben: list[int] | None = None, standards: list[str] | None = None, art: Art = BLATT) -> Vorhaben:
     plaene = lade(e.pfad)
@@ -116,11 +140,43 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
         gewaehlt = waehle_vorlagen(_passende(s, wunsch, klasse, fach, plan), vorlagen)
 
     inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt])
-    modell = next((m for m in zugang.modelle() if m.id == e.modell), None)
-    if modell is None:
-        raise Fehler(txt("Das Modell „{modell}“ ist bei {name} nicht verfügbar. Mit „uebung modelle“ siehst du die Auswahl.", modell=e.modell, name=zugang.name))
+    modell = _waehle_modell(e, zugang)
     anfrage = schreibe_anfrage(inhalt, art)
-    return Vorhaben(art, inhalt, gewaehlt, anfrage, modell, *schaetze(anfrage, art, anzahl, niveaus, modell))
+    return Vorhaben(art, inhalt, gewaehlt, anfrage, modell, *schaetze(anfrage, art, anzahl, niveaus, modell), pr.schaetze_vorab(e, art, anfrage, anzahl, niveaus, modell))
+
+
+def _sende(zugang: Zugang, modell: Modell, anfrage: str, art: Art, anzahl: int, niveaus: list[Niveau], limit: float) -> Antwort:
+    """Fragt die KI, wenn die Monatsgrenze es zulässt, und bucht die Kosten."""
+    _, grenze, erwartet, hoechstens = schaetze(anfrage, art, anzahl, niveaus, modell)
+    rest = limit - ein.kosten_monat()[0]
+    if hoechstens > rest:
+        raise Fehler(txt("Diese Anfrage könnte bis zu {hoechstens} kosten. In diesem Monat sind noch {rest} frei. Es wurde nichts gesendet.", hoechstens=geld(hoechstens), rest=geld(max(rest, 0))))
+    a = zugang.frage(modell, anfrage, art, niveaus, grenze)
+    # Ohne Angaben zum Verbrauch zählt die Schätzung, damit die Monatsgrenze trotzdem greift.
+    if not a.ein and not a.kosten:
+        a.kosten, a.geschaetzt = erwartet, True
+    ein.buche(zugang.anbieter, modell.id, a.ein, a.aus, a.kosten, a.geschaetzt)
+    return a
+
+
+def plane_pruefung(e: ein.Einstellungen, zugang: Zugang, werk: Blatt | Foliensatz) -> Pruefvorhaben:
+    art, anfrage, modell = pr.pruefart(e, werk), pr.schreibe_anfrage(werk), _waehle_modell(e, zugang)
+    return Pruefvorhaben(werk, art, anfrage, modell, *schaetze(anfrage, art, pr.zahl_teile(werk), werk.niveaus, modell)[2:])
+
+
+def pruefe(v: Pruefvorhaben, zugang: Zugang, limit: float, neu: bool = False) -> tuple[Pruefung, float, bool]:
+    """Lässt die KI prüfen: (Befunde, Kosten, ob die Kosten geschätzt sind)."""
+    kennung = hashlib.sha256(json.dumps([zugang.anbieter, v.modell.id, v.art.regeln, v.anfrage]).encode()).hexdigest()
+    speicher = ein.datenordner() / "speicher" / f"{kennung}.json"
+    if speicher.exists() and not neu:
+        return Pruefung.model_validate_json(speicher.read_text("utf-8")), 0, False
+    a = _sende(zugang, v.modell, v.anfrage, v.art, pr.zahl_teile(v.werk), v.werk.niveaus, limit)
+    befunde = pr.lies_befunde(a.text, v.werk)
+    if befunde is None:
+        raise Fehler(txt("Die KI-Prüfung hat keine lesbare Antwort geliefert. Du kannst sie noch einmal starten."))
+    p = Pruefung(befunde=befunde, stand=pr.stand(v.werk))
+    ein.schreibe_json(speicher, p.model_dump())
+    return p, a.kosten, a.geschaetzt
 
 
 def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Ergebnis:
@@ -135,15 +191,7 @@ def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Erg
 
     def sende(anfrage: str, anzahl: int):
         nonlocal kosten, geschaetzt
-        _, grenze, erwartet, hoechstens = schaetze(anfrage, art, anzahl, i.niveaus, v.modell)
-        rest = limit - ein.kosten_monat()[0]
-        if hoechstens > rest:
-            raise Fehler(txt("Diese Anfrage könnte bis zu {hoechstens} kosten. In diesem Monat sind noch {rest} frei. Es wurde nichts gesendet.", hoechstens=geld(hoechstens), rest=geld(max(rest, 0))))
-        a = zugang.frage(v.modell, anfrage, art, i.niveaus, grenze)
-        # Ohne Angaben zum Verbrauch zählt die Schätzung, damit die Monatsgrenze trotzdem greift.
-        if not a.ein and not a.kosten:
-            a.kosten, a.geschaetzt = erwartet, True
-        ein.buche(zugang.anbieter, v.modell.id, a.ein, a.aus, a.kosten, a.geschaetzt)
+        a = _sende(zugang, v.modell, anfrage, art, anzahl, i.niveaus, limit)
         kosten += a.kosten
         geschaetzt |= a.geschaetzt
         return art.lies(a.text, i.niveaus, anzahl)
@@ -201,6 +249,15 @@ def lies_folien(datei: Path) -> Foliensatz:
     return _lies(Foliensatz, datei)
 
 
+def quelldatei(werk: Blatt | Foliensatz) -> str:
+    return FOLIENDATEI if isinstance(werk, Foliensatz) else BLATTDATEI
+
+
+def lies_werk(ordner: Path) -> Blatt | Foliensatz:
+    """Das Arbeitsblatt oder die Folien in einem Ordner."""
+    return lies_folien(ordner / FOLIENDATEI) if (ordner / FOLIENDATEI).is_file() else lies_blatt(ordner / BLATTDATEI)
+
+
 def fertige(unterricht: Path) -> list[Path]:
     """Ordner aller Arbeitsblätter und Folien, neueste zuerst."""
     dateien = [p for name in (BLATTDATEI, FOLIENDATEI) for p in (unterricht / "material").glob(f"*/{name}")]
@@ -216,6 +273,6 @@ def lege_ab(b: Blatt | Foliensatz, unterricht: Path) -> Path:
             ordner.mkdir(parents=True)
         except FileExistsError:
             continue
-        ein.schreibe_json(ordner / (FOLIENDATEI if isinstance(b, Foliensatz) else BLATTDATEI), b.model_dump())
+        ein.schreibe_json(ordner / quelldatei(b), b.model_dump())
         return ordner
     raise Fehler(txt("Es gibt schon zu viele Ordner mit dem Namen „{name}“.", name=name))
