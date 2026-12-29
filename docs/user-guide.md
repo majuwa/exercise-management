@@ -112,6 +112,18 @@ Normally the app compares words. "Wahrscheinlichkeit" (probability) then does no
 
 It works on your Mac, free of charge and later without internet. Reading in files takes a little longer. While you use it, the app needs about 700 MB of memory. **Turn off and delete the language model** frees the space again.
 
+### 6. Choose an AI model (optional)
+
+A model is the AI that writes your tasks. One is already set. Under **Settings**, in the section **AI access**, you can choose another one:
+
+1. Click **Model for creating**. The models of your service appear with their price, cheapest first. Type part of a name to search.
+2. Under **Model for the AI review**, you can choose a different model for the [review](#have-it-reviewed-by-the-ai). Otherwise the model that writes the tasks also reviews them.
+3. Click **Save**.
+
+![Choosing models with their prices](bilder/en/11-modelle.png)
+
+The price is roughly for a worksheet with 4 tasks at three levels, or for its review. The prices in the picture are only examples. The app does not say how good a model is. Very cheap models may make more mistakes. So try a new model with one worksheet first. The choice is kept separately for Eden AI and OpenRouter.
+
 ## Create a worksheet
 
 ### 1. Describe it
@@ -189,7 +201,7 @@ Like everything the AI writes, you have to check the slides before you use them.
 
 ## Have it reviewed by the AI
 
-In a review, the AI looks for mistakes in a worksheet or in slides. It solves the tasks itself and compares its results with the solutions, also for word problems. This costs one more request. There are two ways:
+In a review, the AI looks for mistakes in a worksheet or in slides. It solves the tasks itself and compares its results with the solutions, also for word problems. A [different model](#6-choose-an-ai-model-optional) than the one that wrote the tasks may find mistakes the first one misses. A review costs one more request. There are two ways:
 
 - **Right after creating:** Tick **Then have it reviewed by the AI** before you create the worksheet or slides.
 - **Later:** Open the finished worksheet or slides and click **Start review**. The app shows the price and what is sent. Click **Send for review**. After changes, you can click **Review again**.
@@ -242,6 +254,8 @@ If a request could exceed the monthly limit, it is not sent. You can see what yo
 | "The language model cannot be loaded" | Check the internet connection and click **Load and turn on** again. A school network may block huggingface.co. Then try it at home. |
 | "did not accept the key" | Copy the key again. Check that the right service is chosen in the app. |
 | "The AI review did not work" | Your worksheet is saved. The reason follows in the message. Open the worksheet and click **Start review** to try again. |
+| A model is "not available" or "no longer available". | The service does not offer it any more. Choose [another one](#6-choose-an-ai-model-optional) under **Settings** and click **Save**. |
+| The models have no prices. | The app could not load the list. The reason is shown below it. Check the internet connection and open **Settings** again. |
 | My subject is not in the list. | Some versions exist only as PDF. They cannot be loaded yet. |
 
 The app does not take over pictures and drawings from your worksheets, and it cannot create any.
@@ -276,6 +290,7 @@ uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 | `uebung einstellen --pruefen` | always has new worksheets and slides reviewed; `--nicht-pruefen` turns this off |
 | `uebung modelle` | shows AI models with prices |
 | `uebung einstellen --modell NAME` | chooses another model |
+| `uebung einstellen --pruefmodell NAME` | chooses a separate model for the AI review; `--pruefmodell ""` goes back to the same one |
 | `uebung einstellen --ordner FOLDER` | keeps worksheets, curricula and layouts somewhere other than `~/Unterricht`. You have to move existing files yourself. |
 
 ### Folder with uebung.toml

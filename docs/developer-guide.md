@@ -128,6 +128,7 @@ sequenceDiagram
 - **Choosing.** `rangfolge` ranks tasks and standards against the request by their words. If the search by meaning is on, `verbinde` combines this with the similarity from `Bedeutung.naehe`. Automatically, at most three tasks (4,000 characters together) and three standards are used. In the window the teacher can tick others.
 - **Local retrieval.** This is the idea of RAG: only the best matches go to the paid model. The search by meaning uses EmbeddingGemma 2 (text part, 4 bit) in ONNX Runtime inside the app. It is off by default. Without the model, the word search works alone, but does not find synonyms.
 - **Price.** `schaetze` returns an expected and a highest price. The highest price must fit into what is left of the monthly limit. Otherwise nothing is sent.
+- **Models.** The settings window loads the provider's list when it is opened. `dienst.modellpreise` estimates a typical worksheet and its review for each model, so that prices can be compared. The [design](../openspec/changes/add-model-picker/design.md) has the reasons.
 - **Checking.** `lies_antwort` validates each task alone, so one broken task does not lose the others. Broken tasks are dropped and requested once more. The raw answer is not stored; to debug a bad one, log `a.text` in `erzeuge`.
 - **Typesetting.** A layout is a folder with `layout.typ`. It is copied to a temporary folder together with `daten.json`, and Typst may read only that folder.
 
@@ -147,6 +148,7 @@ Slides take the same path. `Art` in `ki.py` bundles what differs: rules, schema,
 - **Request.** `REGELN` in `pruefung.py` fixes the form of the answer. The descriptions from the settings follow it. An empty setting means the built-in description. All tasks come first and the solutions last, and the answer starts with the field `rechnung`, so that the model solves before it compares. The app does not keep that field.
 - **Findings.** `lies_befunde` checks each `Befund`. An unknown place makes it a general remark, and a suggestion that `nachrechnen` refutes is dropped. `None` means the answer was unreadable, which must never look like "no findings".
 - **Outdated findings.** `alt` holds the text a finding refers to. `offene` hides findings whose text has changed. Delete tasks and slides only through `ohne_teil`, which moves the numbers of the other findings.
+- **Model.** An empty `pruefmodell_<provider>` means the model for creating. If the chosen review model no longer exists, `Vorhaben.pruefmodell` is `None` and the worksheet can still be created.
 - **Order.** In `erstelle`, all files are written before the review. If the review fails, `pruef_fehler` says why and nothing is lost.
 
 ## Data on disk
@@ -192,7 +194,7 @@ Keep these when you change something:
 1. Extend `Anbieter` in `modelle.py` and add name and address to `ANBIETER` in `ki.py`.
 2. Write a function like `_aus_eden` that turns an entry of the model list into a `Modell`, and select it in `Zugang._lade_modelle`. Otherwise the list is read as OpenRouter's and comes back empty without an error.
 3. Add the provider's options for data protection and reasoning in `Zugang.frage`. By default no data protection option is sent.
-4. Add a `modell_<name>` field in `einstellungen.py` and extend `Einstellungen.modell`.
+4. Add the fields `modell_<name>` and `pruefmodell_<name>` in `einstellungen.py` and extend `Einstellungen.modell` and `Einstellungen.pruefmodell`.
 5. Add a test like `test_openrouter_ohne_datensammler`.
 
 The settings window, `uebung einstellen` and `UEBUNGSBLATT_<NAME>_KEY` then work without further changes.
@@ -228,6 +230,7 @@ New features and changed behaviour are planned with OpenSpec first, fixes are no
 | `test_bedeutung.py` | Search by meaning with a simulated language model |
 | `test_folien.py` | Slides: pages, PowerPoint file, PDF, command line |
 | `test_pruefung.py` | AI review: findings, settings, command line and window |
+| `test_modellwahl.py` | Choosing models: list, prices, separate review model, missing models |
 | `test_sprache.py` | Complete translations, switching the language |
 | `test_aufbau.py` | Direction of imports, nothing is paid for a missing layout |
 | `fenster.py` | Opens the real window. Run by hand or by CI on macOS |
@@ -251,7 +254,7 @@ Restart the demo and add `en` to the last command for the English pictures.
 ## Known limits
 
 - No call with a real key has been made, so quality and true cost are unknown. Tests use a simulated provider. For a first call, set a low limit at the provider and with `uebung einstellen --limit 1`, look at the request with `uebung neu … --vorschau`, then compare the cost shown with the provider's own figures.
-- How many mistakes the AI review finds, and how often it is wrong, has not been measured. It uses the same model that wrote the content.
+- How many mistakes the AI review finds, and how often it is wrong, has not been measured. Neither has the benefit of a different model for the review.
 - Reading and search have been tested with small sample files, not with a teacher's real collection.
 - The search by meaning was measured with tasks and requests written for this purpose, on Linux. In that test the best task was right in 78 % of requests, with words alone in 28 %. Speed and memory on a Mac have not been measured.
 - The PowerPoint file has been opened with LibreOffice only, not with PowerPoint or Keynote. LibreOffice shows the plain text instead of the formulas.

@@ -18,6 +18,9 @@ class Einstellungen(BaseModel):
     anbieter: Anbieter = "eden"
     modell_eden: str = "mistral-5-flash"
     modell_openrouter: str = "mistralai/mistral-5-flash"
+    # Modell für die KI-Prüfung. Leer heißt: dasselbe wie zum Erzeugen.
+    pruefmodell_eden: str = ""
+    pruefmodell_openrouter: str = ""
     limit: float = 5.0
     layout: str = "standard"
     sprache: Literal["de", "en"] = "de"
@@ -35,6 +38,10 @@ class Einstellungen(BaseModel):
     @property
     def modell(self) -> str:
         return self.modell_eden if self.anbieter == "eden" else self.modell_openrouter
+
+    @property
+    def pruefmodell(self) -> str:
+        return (self.pruefmodell_eden if self.anbieter == "eden" else self.pruefmodell_openrouter) or self.modell
 
 
 def datenordner() -> Path:

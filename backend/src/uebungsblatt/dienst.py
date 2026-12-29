@@ -3,11 +3,11 @@
 import hashlib
 from pathlib import Path
 
-from . import bildungsplan, erzeugen, praesentation, satz
+from . import bildungsplan, erzeugen, praesentation, pruefung, satz
 from . import einstellungen as ein
 from .bedeutung import Fortschritt, still
-from .ki import BLATT, Zugang
-from .modelle import Bildungsplan, Blatt, Fehler, Foliensatz, Pruefung
+from .ki import BLATT, Zugang, schaetze
+from .modelle import NIVEAUS, Bildungsplan, Blatt, Fehler, Foliensatz, Pruefung
 from .sammlung import Bericht
 from .texte import txt
 
@@ -15,6 +15,13 @@ from .texte import txt
 def zugang(e: ein.Einstellungen, mit_schluessel: bool = True) -> Zugang:
     """Zugang zum gewählten Anbieter. Modelle und Preise lassen sich auch ohne Schlüssel lesen."""
     return Zugang(e.anbieter, ein.schluessel(e.anbieter) if mit_schluessel else "")
+
+
+def modellpreise(e: ein.Einstellungen, z: Zugang) -> dict[str, tuple[float, float]]:
+    """Je Modell die erwarteten Kosten für ein übliches Blatt (4 Aufgaben, alle Niveaus) und für dessen KI-Prüfung."""
+    # So lang ist eine Anfrage mit drei Standards und drei Vorlagen ungefähr.
+    anfrage, niveaus = "x" * 2500, list(NIVEAUS)
+    return {m.id: (schaetze(anfrage, BLATT, 4, niveaus, m)[2], pruefung.schaetze_vorab(e, BLATT, anfrage, 4, niveaus, m)[0]) for m in z.modelle()}
 
 
 def pruefe_layout(e: ein.Einstellungen, layout: str) -> None:

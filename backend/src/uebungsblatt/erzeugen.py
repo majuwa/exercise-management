@@ -39,7 +39,8 @@ class Vorhaben:
     grenze: int
     kosten: float
     kosten_max: float
-    # Erwartete und höchste Kosten einer anschließenden KI-Prüfung
+    # Modell, erwartete und höchste Kosten einer anschließenden KI-Prüfung. None, wenn es das Modell nicht gibt.
+    pruefmodell: Modell | None
     pruefkosten: tuple[float, float]
 
 
@@ -113,11 +114,14 @@ def vorschlaege(e: ein.Einstellungen, wunsch: str, *, fach: str, klasse: str, ni
     return finde_standards(plan, wunsch, klasse, niveaus, 8, bedeutung(e)), aufgaben[:12]
 
 
-def _waehle_modell(e: ein.Einstellungen, zugang: Zugang) -> Modell:
-    modell = next((m for m in zugang.modelle() if m.id == e.modell), None)
-    if modell is None:
-        raise Fehler(txt("Das Modell „{modell}“ ist bei {name} nicht verfügbar. Mit „uebung modelle“ siehst du die Auswahl.", modell=e.modell, name=zugang.name))
-    return modell
+def _finde_modell(zugang: Zugang, id: str) -> Modell | None:
+    return next((m for m in zugang.modelle() if m.id == id), None)
+
+
+def _waehle_modell(zugang: Zugang, id: str) -> Modell:
+    if modell := _finde_modell(zugang, id):
+        return modell
+    raise Fehler(txt("Das Modell „{modell}“ ist bei {name} nicht verfügbar. Bitte unter Einstellungen ein anderes wählen oder im Terminal: uebung modelle", modell=id, name=zugang.name))
 
 
 def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau], anzahl: int,
@@ -140,9 +144,11 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
         gewaehlt = waehle_vorlagen(_passende(s, wunsch, klasse, fach, plan), vorlagen)
 
     inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt])
-    modell = _waehle_modell(e, zugang)
+    # Fehlt nur das Modell für die Prüfung, soll das Erzeugen trotzdem gehen.
+    modell, pruefmodell = _waehle_modell(zugang, e.modell), _finde_modell(zugang, e.pruefmodell)
     anfrage = schreibe_anfrage(inhalt, art)
-    return Vorhaben(art, inhalt, gewaehlt, anfrage, modell, *schaetze(anfrage, art, anzahl, niveaus, modell), pr.schaetze_vorab(e, art, anfrage, anzahl, niveaus, modell))
+    pruefkosten = pr.schaetze_vorab(e, art, anfrage, anzahl, niveaus, pruefmodell) if pruefmodell else (0.0, 0.0)
+    return Vorhaben(art, inhalt, gewaehlt, anfrage, modell, *schaetze(anfrage, art, anzahl, niveaus, modell), pruefmodell, pruefkosten)
 
 
 def _sende(zugang: Zugang, modell: Modell, anfrage: str, art: Art, anzahl: int, niveaus: list[Niveau], limit: float) -> Antwort:
@@ -160,7 +166,7 @@ def _sende(zugang: Zugang, modell: Modell, anfrage: str, art: Art, anzahl: int, 
 
 
 def plane_pruefung(e: ein.Einstellungen, zugang: Zugang, werk: Blatt | Foliensatz) -> Pruefvorhaben:
-    art, anfrage, modell = pr.pruefart(e, werk), pr.schreibe_anfrage(werk), _waehle_modell(e, zugang)
+    art, anfrage, modell = pr.pruefart(e, werk), pr.schreibe_anfrage(werk), _waehle_modell(zugang, e.pruefmodell)
     return Pruefvorhaben(werk, art, anfrage, modell, *schaetze(anfrage, art, pr.zahl_teile(werk), werk.niveaus, modell)[2:])
 
 

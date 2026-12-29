@@ -87,7 +87,7 @@ async def test_vom_ordner_zum_pdf(user: User, material, umgebung, anbieter, monk
     await warte(lambda: "Tickets" not in (ordner / "blatt.json").read_text("utf-8"))
 
 
-async def test_erster_start(user: User, umgebung, monkeypatch):
+async def test_erster_start(user: User, umgebung, anbieter, monkeypatch):
     gespeichert = {}
     monkeypatch.setattr(gui.ein, "speichere_schluessel", lambda a, s: gespeichert.update({a: s}))
     gui.richte_ein("k")

@@ -51,6 +51,13 @@ def nimm_auf(p: Page) -> None:
     knopf("Laden")
     p.get_by_text(re.compile("Standards geladen|standards loaded")).wait_for(timeout=90000)
     bild("2-einstellungen")
+    # Der Knopf unter der Auswahl, damit die offene Liste noch Platz hat.
+    knopf_speichern = p.get_by_role("button", name=text("Speichern"), exact=True)
+    knopf_speichern.scroll_into_view_if_needed()
+    p.get_by_role("combobox", name=text("Modell zum Erzeugen")).click()
+    p.get_by_role("option").first.wait_for()
+    bild("11-modelle")
+    p.keyboard.press("Escape")
 
     reiter("Sammlung")
     p.get_by_label(text("Ordner oder Datei")).fill("~/Documents/Mathe")

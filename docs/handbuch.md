@@ -108,6 +108,18 @@ Normalerweise vergleicht die App Wörter. „Wahrscheinlichkeit“ findet dann k
 
 Das Modell arbeitet auf deinem Mac, kostenlos und später auch ohne Internet. Das Einlesen dauert damit etwas länger. Während du es benutzt, braucht die App etwa 700 MB Arbeitsspeicher. **Ausschalten und Sprachmodell löschen** gibt den Platz wieder frei.
 
+### 5. KI-Modell wählen (freiwillig)
+
+Ein Modell ist die KI, die deine Aufgaben schreibt. Eines ist schon eingestellt. Unter **Einstellungen** kannst du im Abschnitt **KI-Zugang** ein anderes wählen:
+
+1. Klicke auf **Modell zum Erzeugen**. Die Modelle deines Dienstes erscheinen mit Preis, die günstigsten zuerst. Tippe einen Teil des Namens, um zu suchen.
+2. Unter **Modell für die KI-Prüfung** kannst du ein anderes Modell für die [Prüfung](#von-der-ki-prüfen-lassen) wählen. Sonst prüft dasselbe Modell, das die Aufgaben schreibt.
+3. Klicke auf **Speichern**.
+
+![Auswahl der Modelle mit Preisen](bilder/11-modelle.png)
+
+Der Preis gilt ungefähr für ein Arbeitsblatt mit 4 Aufgaben auf drei Niveaus oder für dessen Prüfung. Die Preise im Bild sind nur Beispiele. Wie gut ein Modell ist, sagt die App nicht. Sehr günstige Modelle können mehr Fehler machen. Probiere ein neues Modell deshalb erst mit einem Blatt aus. Die Wahl gilt je Dienst, also für Eden AI und OpenRouter getrennt.
+
 ## Ein Arbeitsblatt erstellen
 
 ### 1. Beschreiben
@@ -185,7 +197,7 @@ Wie alles, was die KI schreibt, musst du auch die Folien vor dem Einsatz prüfen
 
 ## Von der KI prüfen lassen
 
-Bei der Prüfung sucht die KI Fehler in einem Arbeitsblatt oder in Folien. Sie löst die Aufgaben selbst und vergleicht ihre Ergebnisse mit den Lösungen, auch bei Textaufgaben. Das kostet eine weitere Anfrage. Es gibt zwei Wege:
+Bei der Prüfung sucht die KI Fehler in einem Arbeitsblatt oder in Folien. Sie löst die Aufgaben selbst und vergleicht ihre Ergebnisse mit den Lösungen, auch bei Textaufgaben. Ein [anderes Modell](#5-ki-modell-wählen-freiwillig) als beim Erzeugen kann Fehler finden, die das erste übersieht. Eine Prüfung kostet eine weitere Anfrage. Es gibt zwei Wege:
 
 - **Gleich nach dem Erzeugen:** Kreuze vorher **Danach von der KI prüfen lassen** an.
 - **Später:** Öffne das fertige Blatt oder die Folien und klicke auf **Prüfen lassen**. Die App zeigt den Preis und was gesendet wird. Klicke auf **Prüfung starten**. Nach Änderungen kannst du **Noch einmal prüfen** wählen.
@@ -238,6 +250,8 @@ Könnte eine Anfrage die Monatsgrenze überschreiten, wird sie nicht gesendet. D
 | „Das Sprachmodell lässt sich nicht laden“ | Prüfe die Internetverbindung und klicke noch einmal auf **Laden und einschalten**. Ein Schulnetz kann huggingface.co sperren. Versuche es dann zu Hause. |
 | „hat den Schlüssel nicht angenommen“ | Kopiere den Schlüssel noch einmal. Prüfe, ob in der App der richtige Dienst gewählt ist. |
 | „Die KI-Prüfung ist nicht gelungen“ | Dein Blatt ist gespeichert. Der Grund steht dahinter. Öffne das Blatt und klicke auf **Prüfen lassen**, um es noch einmal zu versuchen. |
+| Ein Modell ist „nicht verfügbar“ oder „gibt es nicht mehr“. | Der Dienst bietet es nicht mehr an. Wähle unter **Einstellungen** ein [anderes](#5-ki-modell-wählen-freiwillig) und klicke auf **Speichern**. |
+| Bei den Modellen stehen keine Preise. | Die App konnte die Liste nicht laden. Der Grund steht darunter. Prüfe die Internetverbindung und öffne die **Einstellungen** noch einmal. |
 | Mein Fach fehlt in der Liste. | Manche Fassungen gibt es nur als PDF. Sie lassen sich noch nicht laden. |
 
 Bilder und Zeichnungen aus deinen Blättern übernimmt die App nicht, und sie kann auch keine erzeugen.
@@ -272,6 +286,7 @@ uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 | `uebung einstellen --pruefen` | lässt neue Arbeitsblätter und Folien immer prüfen, `--nicht-pruefen` schaltet das aus |
 | `uebung modelle` | zeigt KI-Modelle mit Preis |
 | `uebung einstellen --modell NAME` | wählt ein anderes Modell |
+| `uebung einstellen --pruefmodell NAME` | wählt ein eigenes Modell für die KI-Prüfung, `--pruefmodell ""` nimmt wieder dasselbe |
 | `uebung einstellen --ordner ORDNER` | legt Arbeitsblätter, Bildungspläne und Layouts woanders ab als in `~/Unterricht`. Vorhandenes musst du selbst verschieben. |
 
 ### Ordner mit uebung.toml

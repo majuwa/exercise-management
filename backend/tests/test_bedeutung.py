@@ -146,7 +146,7 @@ def test_misslungenes_laden_schaltet_nichts_um(bedeutung, monkeypatch):
     assert ein.lade().suche == "wort"
 
 
-async def test_im_fenster_einschalten(user: User, bedeutung, material):
+async def test_im_fenster_einschalten(user: User, bedeutung, material, anbieter):
     dienst.lies_ein(ein.lade(), [material])
     gui.richte_ein("k")
     await user.open("/?k=k")
