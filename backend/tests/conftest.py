@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from uebungsblatt import bildungsplan as bp
-from uebungsblatt import cli, dienst, ki, texte
+from uebungsblatt import cli, dienst, ki, ocr, texte
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -79,6 +79,12 @@ def umgebung(tmp_path, monkeypatch):
     unterricht = tmp_path / "Unterricht"
     cli.ein.speichere(cli.ein.Einstellungen(ordner=str(unterricht)))
     return unterricht
+
+
+@pytest.fixture(autouse=True)
+def ohne_texterkennung(monkeypatch):
+    """Ob Tesseract installiert ist, darf die Tests nicht verändern. Die echte Erkennung prüft test_scan.py."""
+    monkeypatch.setattr(ocr, "lies", lambda daten: "")
 
 
 @pytest.fixture

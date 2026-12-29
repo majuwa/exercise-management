@@ -42,17 +42,21 @@ def _stuecke(text: str) -> list[dict[str, str]]:
     return zerlege_text(text, luecken=True)
 
 
-def daten(b: Blatt, niveaus: list[Niveau], loesungen: bool) -> dict:
+def daten(b: Blatt, niveaus: list[Niveau], loesungen: bool, vorhanden: set[str] = frozenset()) -> dict:
     """Was eine Layoutvorlage als daten.json bekommt."""
     rahmen = b.arbeit
     return {
         "arbeit": {"minuten": rahmen.minuten, "hilfsmittel": rahmen.hilfsmittel.strip() or "keine", "noten": bool(rahmen.schluessel)} if rahmen else None,
-        "titel": b.titel, "fach": b.fach, "klasse": b.klasse, "loesungen": loesungen,
+        "titel": b.titel, "fach": b.fach, "klasse": b.klasse, "loesungen": loesungen, "gruppe": b.gruppe,
+        "checkliste": [_stuecke(t) for t in b.checkliste], "woerter": [{"wort": w.wort, "erklaerung": _stuecke(w.erklaerung)} for w in b.woerter],
         "blaetter": [{
             "niveau": n, "punkte": punkte(b, n), "grenzen": [f"{g:g}".replace(".", ",") for g in notengrenzen(rahmen.schluessel, punkte(b, n))] if rahmen else [],
             "aufgaben": [{
                 "titel": _stuecke(a.titel), "auftrag": _stuecke(a.auftrag), "zusatz": _stuecke(a.niveaus[n].zusatz), "zeilen": a.zeilen, "punkte": punkte_aufgabe(a, n),
                 "kurz": a.zeilen == 0 and all(len(re.sub(r"\\[a-z]+|[{}$]", "", i.f)) <= 32 for i in a.niveaus[n].items),
+                "figur": f.model_dump() if (f := a.niveaus[n].figur) else None,
+                # Fehlt die Datei, etwa nach dem Verschieben eines Blatts, wird ohne Bild gesetzt.
+                "bild": f"bilder/{a.bild}" if a.bild and a.bild in vorhanden else None,
                 "items": [{"frage": _stuecke(i.f), "punkte": i.p} | ({"loesung": _stuecke(i.l), "bewertung": _stuecke(i.b), "geprueft": nachrechnen(i.f, i.l)} if loesungen else {}) for i in a.niveaus[n].items],
             } for a in b.aufgaben],
         } for n in niveaus],
@@ -72,9 +76,21 @@ def layouts(unterricht: Path) -> list[str]:
     return [EINGEBAUT] + sorted(d.parent.name for d in layoutordner(unterricht).glob(f"*/{HAUPTDATEI}") if d.parent.name != EINGEBAUT)
 
 
-def kann_arbeiten(unterricht: Path, layout: str) -> bool:
-    """Eigene Layouts ohne „daten.arbeit“ würden Punkte und Arbeitszeit einfach weglassen."""
-    return layout == EINGEBAUT or "daten.arbeit" in (layoutordner(unterricht) / layout / HAUPTDATEI).read_text("utf-8")
+def merkmale(b: Blatt) -> list[str]:
+    """Was ein Layout kennen muss, damit von diesem Blatt nichts verloren geht."""
+    return [wort for wort, braucht in (
+        ("daten.arbeit", b.arbeit),
+        ("abbildungen", any(a.bild or any(t.figur for t in a.niveaus.values()) for a in b.aufgaben)),
+        ("gruppe", b.gruppe), ("checkliste", b.checkliste), ("woerter", b.woerter),
+    ) if braucht]
+
+
+def kann(unterricht: Path, layout: str, b: Blatt) -> bool:
+    """Eigene Layouts, die etwas nicht kennen, würden zum Beispiel Punkte oder Zeichnungen einfach weglassen."""
+    if layout == EINGEBAUT:
+        return True
+    quelle = (layoutordner(unterricht) / layout / HAUPTDATEI).read_text("utf-8")
+    return all(wort in quelle for wort in merkmale(b))
 
 
 def _pruefe_name(name: str) -> None:
@@ -93,24 +109,31 @@ def neues_layout(unterricht: Path, name: str) -> Path:
     return ziel
 
 
-def _uebersetze(b: Blatt, unterricht: Path, layout: str, auftraege: list[tuple[list[Niveau], bool]], **optionen) -> list:
+def _uebersetze(b: Blatt, unterricht: Path, layout: str, auftraege: list[tuple[list[Niveau], bool]], ablage: Path | None = None, **optionen) -> list:
     _pruefe_name(layout)
     if layout not in layouts(unterricht):
         raise Fehler(txt("Das Layout „{layout}“ gibt es nicht. Vorhanden: {vorhanden}", layout=layout, vorhanden=', '.join(layouts(unterricht))))
-    if b.arbeit and not kann_arbeiten(unterricht, layout):
+    if not kann(unterricht, layout, b):
         layout = EINGEBAUT
-    quelle = files("uebungsblatt") / "layouts" / EINGEBAUT if layout == EINGEBAUT else layoutordner(unterricht) / layout
-    with as_file(quelle) as q:
-        return _typst([q], layout, [daten(b, niveaus, loesungen) for niveaus, loesungen in auftraege], **optionen)
+    bilder = {a.bild: ablage / "bilder" / a.bild for a in b.aufgaben if a.bild and ablage and (ablage / "bilder" / a.bild).is_file()}
+    eingebaut = files("uebungsblatt") / "layouts" / EINGEBAUT
+    with as_file(eingebaut) as eigen:
+        quelle = eigen if layout == EINGEBAUT else layoutordner(unterricht) / layout
+        # Die Zeichenhilfe kommt immer aus der App, auch zu älteren eigenen Layouts.
+        dateien = {"zeichnen.typ": eigen / "zeichnen.typ"} | {f"bilder/{n}": p for n, p in bilder.items()}
+        return _typst([quelle], layout, [daten(b, niveaus, loesungen, set(bilder)) for niveaus, loesungen in auftraege], dateien, **optionen)
 
 
-def _typst(ordner: list[Path], name: str, auftraege: list[dict], **optionen) -> list:
+def _typst(ordner: list[Path], name: str, auftraege: list[dict], dateien: dict[str, Path] | None = None, **optionen) -> list:
     """Setzt jeden Auftrag in einem Wegwerfordner mit den Dateien aus allen Ordnern; spätere ersetzen frühere."""
     aus = []
     with tempfile.TemporaryDirectory(prefix="uebungsblatt-") as tmp:
         wurzel = Path(tmp) / "satz"
         for o in ordner:
             shutil.copytree(o, wurzel, dirs_exist_ok=True)
+        for ziel, datei in (dateien or {}).items():
+            (wurzel / ziel).parent.mkdir(exist_ok=True)
+            shutil.copyfile(datei, wurzel / ziel)
         for a in auftraege:
             (wurzel / "daten.json").write_text(json.dumps(a, ensure_ascii=False), "utf-8")
             try:
@@ -133,6 +156,17 @@ def _setze_folien(s: Foliensatz, **optionen):
         return _typst([q / EINGEBAUT, q / "folien"], "folien", [auftrag], **optionen)[0]
 
 
+def zeichnung_png(figur: dict) -> bytes:
+    """Eine einzelne Zeichnung als Bild, für Programme ohne Typst. Gezeichnet wird nur hier und im Layout."""
+    with as_file(files("uebungsblatt") / "layouts" / EINGEBAUT / "zeichnen.typ") as quelle, tempfile.TemporaryDirectory(prefix="uebungsblatt-") as tmp:
+        shutil.copyfile(quelle, Path(tmp) / "zeichnen.typ")
+        (Path(tmp) / "daten.json").write_text(json.dumps(figur), "utf-8")
+        (Path(tmp) / HAUPTDATEI).write_text('#import "zeichnen.typ": zeichne\n#set page(width: auto, height: auto, margin: 2pt)\n'
+                                            '#set text(font: ("Helvetica Neue", "Arial", "Liberation Sans", "Libertinus Serif"), lang: "de")\n'
+                                            '#zeichne(json("daten.json"))\n', "utf-8")
+        return typst.compile(Path(tmp) / HAUPTDATEI, root=Path(tmp), format="png", ppi=200)
+
+
 def folien_pdf(s: Foliensatz) -> bytes:
     return _setze_folien(s)
 
@@ -143,16 +177,16 @@ def folienbilder(s: Foliensatz) -> list[bytes]:
     return _setze_folien(s, format="png", ppi=72)
 
 
-def seitenbilder(b: Blatt, unterricht: Path, layout: str, niveau: Niveau, loesungen: bool) -> list[bytes]:
+def seitenbilder(b: Blatt, unterricht: Path, layout: str, niveau: Niveau, loesungen: bool, ablage: Path | None = None) -> list[bytes]:
     """Die Seiten eines Blatts als PNG, für die Vorschau."""
-    bilder = _uebersetze(b, unterricht, layout, [([niveau], loesungen)], format="png", ppi=110)[0]
+    bilder = _uebersetze(b, unterricht, layout, [([niveau], loesungen)], ablage, format="png", ppi=110)[0]
     return bilder if isinstance(bilder, list) else [bilder]
 
 
 def setze(b: Blatt, ziel: Path, unterricht: Path, layout: str = EINGEBAUT) -> list[Path]:
     """Ein PDF je Niveau und eines mit allen Lösungen."""
     namen = [f"{n}.pdf" for n in b.niveaus] + ["Lösungen.pdf"]
-    pdfs = _uebersetze(b, unterricht, layout, [([n], False) for n in b.niveaus] + [(b.niveaus, True)])
+    pdfs = _uebersetze(b, unterricht, layout, [([n], False) for n in b.niveaus] + [(b.niveaus, True)], ziel)
     ziel.mkdir(parents=True, exist_ok=True)
     for name, pdf in zip(namen, pdfs, strict=True):
         (ziel / name).write_bytes(pdf)

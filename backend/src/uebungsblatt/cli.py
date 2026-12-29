@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 import typer
 from pydantic import ValidationError
 
-from . import auftrag, bildungsplan, dienst, erzeugen, pruefung, satz
+from . import ableiten, auftrag, bildungsplan, dienst, erzeugen, pruefung, satz, stunde
 from . import einstellungen as ein
 from . import folien as folienseiten
 from .arbeit import lies_schluessel, punktezeile, zeige_schluessel
@@ -58,9 +58,10 @@ def einlesen(
     pfade: Annotated[list[Path], typer.Argument(help="Dateien oder Ordner: pdf, docx, doc, pptx, ppt, md, txt")],
     fach: Annotated[str | None, typer.Option("--fach", "-f")] = None,
     klasse: Annotated[str | None, typer.Option("--klasse", "-k")] = None,
+    fotos: Annotated[bool, typer.Option("--fotos", help="auch Fotos (JPEG, PNG, HEIC) aus Ordnern lesen; einzeln genannte Fotos werden immer gelesen")] = False,
 ):
     """Arbeitsblätter in die Sammlung aufnehmen oder aktualisieren."""
-    b = dienst.lies_ein(ein.lade(), pfade, fach, klasse, _zeige_fortschritt)
+    b = dienst.lies_ein(ein.lade(), pfade, fach, klasse, _zeige_fortschritt, fotos)
     _zeige_bericht(b)
 
 
@@ -87,11 +88,36 @@ def sammlung(suche: Annotated[str, typer.Argument(help="Suchbegriff; leer zeigt 
     if not treffer:
         typer.echo(txt("Nichts gefunden."))
     for t in treffer[:30]:
-        typer.echo(f"{t.id:>5}  {t.titel}  [{t.pfad.name}]")
+        typer.echo(f"{t.id:>5}  {t.titel}  [{t.pfad.name}]" + (txt("  (erkannt, bitte prüfen)") if t.ungeprueft else ""))
         if alles:
             typer.echo("       " + t.text.replace("\n", "\n       ") + "\n")
     if len(treffer) > 30:
         typer.echo(txt("… und {zahl} weitere", zahl=len(treffer) - 30))
+
+
+@app.command()
+@meldet
+def text(nummer: Annotated[int, typer.Argument(help="Nummer der Aufgabe in der Sammlung")],
+         aus: Annotated[Path | None, typer.Option("--aus", help="neuen Text aus dieser Datei übernehmen")] = None,
+         aendern: Annotated[bool, typer.Option("--aendern", help="im Texteditor ändern")] = False):
+    """Den Text einer Aufgabe zeigen und verbessern, zum Beispiel nach der Texterkennung."""
+    e = ein.lade()
+    t = next((t for t in erzeugen.sammlung(e).alle() if t.id == nummer), None)
+    if t is None:
+        raise Fehler(txt("Aufgabe {nummer} gibt es in der Sammlung nicht.", nummer=nummer))
+    neu = None
+    if aus:
+        try:
+            neu = aus.read_text("utf-8")
+        except (OSError, UnicodeDecodeError):
+            raise Fehler(txt("{datei} gibt es nicht.", datei=aus)) from None
+    elif aendern:
+        neu = typer.edit(t.text)
+    if neu is None:
+        typer.echo(t.text)
+        return
+    dienst.aendere_text(e, nummer, neu)
+    typer.echo(txt("Gespeichert."))
 
 
 @app.command()
@@ -117,11 +143,26 @@ def neu(
     ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
     frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
     pruefen: Pruefen = None,
+    zeichnungen: Annotated[bool, typer.Option("--zeichnungen", help="die KI darf Zahlenstrahl, Koordinatensystem, Figuren und Diagramme zeichnen lassen")] = False,
+    bild: Annotated[list[str] | None, typer.Option("--bild", help="Bild einer Aufgabe aus der Sammlung verwenden, als \"NUMMER=Beschreibung\" (mehrfach möglich)")] = None,
 ):
     """Ein neues Arbeitsblatt erzeugen."""
     e = ein.lade()
     a = _auftrag(wunsch=wunsch, fach=fach, klasse=klasse, niveau=niveaus, anzahl=anzahl, vorlagen=vorlagen, standards=standard, layout=layout)
-    _ein_blatt(e, a, aufgabe, vorschau, ja, frisch, pruefen)
+    _ein_blatt(e, a, aufgabe, vorschau, ja, frisch, pruefen, zeichnungen, bild)
+
+
+def _bilder(e: ein.Einstellungen, angaben: list[str] | None) -> list[tuple[str, str]]:
+    """Aus „NUMMER=Beschreibung“ werden Datei und Beschreibung."""
+    aus = []
+    alle = {t.id: t for t in erzeugen.sammlung(e).alle()} if angaben else {}
+    for x in angaben or []:
+        nr, _, text = x.partition("=")
+        t = alle.get(int(nr)) if nr.strip().isdecimal() else None
+        if t is None or not t.bilder or not text.strip():
+            raise Fehler(txt("--bild braucht die Nummer einer Aufgabe mit Bild und eine Beschreibung, z. B. \"3=Rechteck 4 cm mal 6 cm\". Nicht passend: {x}", x=x))
+        aus.append((t.bilder[0], text))
+    return aus
 
 
 def _auftrag(**felder) -> auftrag.BlattAuftrag:
@@ -131,12 +172,13 @@ def _auftrag(**felder) -> auftrag.BlattAuftrag:
         raise Fehler(x.errors()[0]["msg"].removeprefix("Value error, ")) from None
 
 
-def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int] | None, vorschau: bool, ja: bool, frisch: bool, pruefen: bool | None) -> None:
+def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int] | None, vorschau: bool, ja: bool, frisch: bool, pruefen: bool | None,
+               zeichnungen: bool = False, bild: list[str] | None = None) -> None:
     layout = a.layout or e.layout
     dienst.pruefe_layout(e, layout)
     zugang = dienst.zugang(e, mit_schluessel=not vorschau)
     v = erzeugen.plane(e, zugang, a.wunsch, fach=a.fach or "", klasse=a.klasse or "", niveaus=auftrag.lies_niveaus(a.niveau), anzahl=a.anzahl,
-                      vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None)
+                      vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None, zeichnungen=zeichnungen, bilder=_bilder(e, bild))
     if erg := _frage_und_erstelle(e, v, zugang, layout, vorschau, ja, frisch, pruefen):
         _pruefhinweis(erg.werk)
 
@@ -231,6 +273,8 @@ def klassenarbeit(
     ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
     frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
     pruefen: Pruefen = None,
+    zeichnungen: Annotated[bool, typer.Option("--zeichnungen", help="die KI darf Zahlenstrahl, Koordinatensystem, Figuren und Diagramme zeichnen lassen")] = False,
+    bild: Annotated[list[str] | None, typer.Option("--bild", help="Bild einer Aufgabe aus der Sammlung verwenden, als \"NUMMER=Beschreibung\" (mehrfach möglich)")] = None,
 ):
     """Eine Klassenarbeit mit Punkten und Notenschlüssel erzeugen."""
     e = ein.lade()
@@ -238,7 +282,8 @@ def klassenarbeit(
     dienst.pruefe_layout(e, layout or e.layout)
     zugang = dienst.zugang(e, mit_schluessel=not vorschau)
     v = erzeugen.plane(e, zugang, a.wunsch, fach=fach, klasse=klasse, niveaus=auftrag.lies_niveaus(a.niveau), anzahl=anzahl, vorlagen=vorlagen,
-                       aufgaben=aufgabe or None, standards=standard or None, art=KLASSENARBEIT, minuten=zeit, hilfsmittel=hilfsmittel)
+                       aufgaben=aufgabe or None, standards=standard or None, art=KLASSENARBEIT, minuten=zeit, hilfsmittel=hilfsmittel,
+                       zeichnungen=zeichnungen, bilder=_bilder(e, bild))
     if erg := _frage_und_erstelle(e, v, zugang, layout, vorschau, ja, frisch, pruefen):
         _pruefhinweis(erg.werk)
 
@@ -267,6 +312,42 @@ def folien(
                        vorlagen=vorlagen, aufgaben=aufgabe or None, standards=standard or None, art=FOLIEN)
     if erg := _frage_und_erstelle(e, v, zugang, None, vorschau, ja, frisch, pruefen):
         _folienhinweis(erg.werk)
+
+
+@app.command("stunde")
+@meldet
+def ganze_stunde(
+    wunsch: Annotated[str, typer.Argument(help="Worum geht es in der Stunde? Bitte keine Angaben über Schülerinnen und Schüler.")],
+    fach: Fach,
+    klasse: Klasse = "",
+    niveaus: Annotated[str, typer.Option("--niveau", "-n", help="z. B. GME oder G")] = "GME",
+    zeichnungen: Annotated[bool, typer.Option("--zeichnungen", help="die KI darf auf den Blättern zeichnen lassen")] = False,
+    layout: Annotated[str | None, typer.Option("--layout", "-l")] = None,
+    vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")] = False,
+    ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
+    frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
+    pruefen: Pruefen = None,
+):
+    """Folien, Arbeitsblatt und Hausaufgabe zu einem Thema erzeugen."""
+    e = ein.lade()
+    a = _auftrag(wunsch=wunsch, niveau=niveaus)
+    zugang = dienst.zugang(e, mit_schluessel=not vorschau)
+    s = stunde.plane(e, zugang, a.wunsch, fach=fach, klasse=klasse, niveaus=auftrag.lies_niveaus(a.niveau), zeichnungen=zeichnungen,
+                     pruefen=e.pruefen if pruefen is None else pruefen)
+    typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(s.kosten), hoechstens=geld(s.kosten_max), id=s.folien.modell.id, name=zugang.name))
+    if vorschau:
+        for v in s.teile:
+            typer.echo(f"\n{v.anfrage}")
+        return
+    if not ja and not typer.confirm(txt("Senden?"), default=True):
+        typer.echo(txt("Nicht gesendet."))
+        return
+    r = stunde.erstelle(e, s, zugang, layout, frisch)
+    for ordner in r.ordner:
+        typer.secho(txt("Fertig: {ordner}", ordner=ordner), fg="green")
+    typer.echo(txt("Kosten: {etwa}{kosten}", etwa="", kosten=geld(r.kosten)))
+    for h in r.hinweise:
+        typer.secho(h, fg="yellow")
 
 
 @app.command()
@@ -317,6 +398,79 @@ def vorbereiten(ordner: Annotated[Path, typer.Argument()] = Path(".")):
     except FileExistsError:
         raise Fehler(txt("{datei} gibt es schon.", datei=datei)) from None
     typer.echo(txt("Angelegt: {datei}\nDatei ausfüllen, dann: uebung los {ordner}", datei=datei, ordner=ordner))
+
+
+@app.command()
+@meldet
+def bild(
+    ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts oder einer Klassenarbeit")],
+    aufgabe: Annotated[int, typer.Argument(help="Nummer der Aufgabe auf dem Blatt")],
+    datei: Annotated[Path | None, typer.Argument(help="Bilddatei; ohne Angabe wird das Bild entfernt")] = None,
+):
+    """Ein Bild bei einer Aufgabe einfügen oder entfernen. Kostet nichts."""
+    dienst.setze_bild(ein.lade(), ordner, aufgabe, datei)
+    typer.echo(txt("Gespeichert und PDFs neu gesetzt."))
+
+
+def _leite_ab(ordner: Path, was: str, vorschau: bool, ja: bool) -> None:
+    e = ein.lade()
+    zugang = dienst.zugang(e, mit_schluessel=not vorschau)
+    v = ableiten.plane(e, zugang, ordner, was)
+    for h in v.hinweise:
+        typer.secho(h, fg="yellow")
+    typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id, name=zugang.name))
+    if vorschau:
+        typer.echo(f"\n{v.art.regeln}\n\n{v.anfrage}")
+        return
+    if not ja and not typer.confirm(txt("Senden?"), default=True):
+        typer.echo(txt("Nicht gesendet."))
+        return
+    r = ableiten.erzeuge(e, v, zugang)
+    typer.secho(txt("Fertig: {ordner}", ordner=r.ordner), fg="green")
+    typer.echo(txt("Kosten: {etwa}{kosten}", etwa=txt("etwa ") if r.geschaetzt else "", kosten=geld(r.kosten)))
+    for h in r.hinweise:
+        typer.secho(h, fg="yellow")
+    _pruefhinweis(r.werk)
+
+
+FertigerOrdner = Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts oder einer Klassenarbeit")]
+Vorschau = Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")]
+Ja = Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")]
+
+
+@app.command()
+@meldet
+def variante(ordner: FertigerOrdner, nachschrieb: Annotated[bool, typer.Option("--nachschrieb", help="Fassung zum Nachschreiben statt Gruppe B")] = False,
+             vorschau: Vorschau = False, ja: Ja = False):
+    """Dieselbe Arbeit mit anderen Zahlen: Gruppe B oder eine Nachschreibarbeit."""
+    _leite_ab(ordner, "nachschrieb" if nachschrieb else "gruppe", vorschau, ja)
+
+
+@app.command()
+@meldet
+def ueben(ordner: FertigerOrdner, vorschau: Vorschau = False, ja: Ja = False):
+    """Ein Übungsblatt mit Checkliste zur Vorbereitung auf eine Arbeit."""
+    _leite_ab(ordner, "ueben", vorschau, ja)
+
+
+@app.command()
+@meldet
+def sprache(ordner: FertigerOrdner,
+            einfach: Annotated[bool, typer.Option("--einfach/--nicht-einfach", help="Texte in einfacher Sprache")] = True,
+            woerter: Annotated[bool, typer.Option("--woerter/--keine-woerter", help="Liste schwieriger Wörter")] = True,
+            vorschau: Vorschau = False, ja: Ja = False):
+    """Eine Fassung in einfacher Sprache und mit Wortliste."""
+    if not einfach and not woerter:
+        raise Fehler(txt("Bitte einfache Sprache, Wortliste oder beides wählen."))
+    _leite_ab(ordner, "+".join(w for w, an in (("einfach", einfach), ("woerter", woerter)) if an), vorschau, ja)
+
+
+@app.command()
+@meldet
+def word(ordner: FertigerOrdner):
+    """Ein Arbeitsblatt oder eine Klassenarbeit als Word-Dateien speichern. Kostet nichts."""
+    for p in dienst.speichere_word(ordner):
+        typer.echo(p)
 
 
 def _pruefhinweis(b: Blatt) -> None:

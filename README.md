@@ -1,6 +1,6 @@
 # Übungsblatt
 
-Creates new worksheets for teachers at Gemeinschaftsschulen in Baden-Württemberg from their existing worksheets and the state curriculum (Bildungsplan). The result is a PDF for each of the levels G, M and E, with separate solutions. It also creates exams with points and a grading key, and slides for a lesson, as an editable PowerPoint file and a PDF. If you like, an AI reviews the result and its solutions.
+Creates new worksheets for teachers at Gemeinschaftsschulen in Baden-Württemberg from their existing worksheets and the state curriculum (Bildungsplan). The result is a PDF for each of the levels G, M and E, with separate solutions. It also creates exams with points and a grading key, and slides for a lesson, as an editable PowerPoint file and a PDF. It can do slides, worksheet and homework in one step, make a second group, a practice sheet or a simple-language version from a finished sheet, add drawings with exact values, and save as Word. It reads PDF, Word, PowerPoint, text, photos and scans. If you like, an AI reviews the result and its solutions.
 
 - **User guide** with pictures: [English](docs/user-guide.md) · [Deutsch](docs/handbuch.md)
 - **[Developer guide](docs/developer-guide.md):** architecture, ideas, tests

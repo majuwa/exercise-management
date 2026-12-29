@@ -1,5 +1,6 @@
 """Datenformate."""
 
+import math
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -62,9 +63,41 @@ class Item(BaseModel):
         return v.strip()
 
 
+FigurArt = Literal["zahlenstrahl", "koordinaten", "geraden", "rechteck", "dreieck", "kreis", "bruch", "balken"]
+
+
+class Figur(BaseModel):
+    """Eine Zeichnung als Daten. Was die Werte bedeuten, steht in den Regeln für die KI (ki.REGELN_ZEICHNUNG)."""
+
+    art: FigurArt
+    werte: list[float] = Field(max_length=40)
+    namen: list[str] = Field(default=[], max_length=20)
+
+    @model_validator(mode="after")
+    def zeichenbar(self) -> "Figur":
+        w = self.werte
+        if not all(math.isfinite(x) and abs(x) <= 100_000 for x in w) or any(len(n) > 30 for n in self.namen):
+            raise ValueError("unbrauchbar")
+        ok = {
+            "zahlenstrahl": lambda: len(w) >= 3 and w[1] > w[0] and w[2] > 0 and (w[1] - w[0]) / w[2] <= 40 and all(w[0] <= x <= w[1] for x in w[3:]),
+            "koordinaten": lambda: 2 <= len(w) <= 30 and len(w) % 2 == 0 and all(abs(x) <= 50 for x in w),
+            # Jede Gerade muss durch das Feld von -6 bis 6 laufen, sonst wäre nichts zu sehen.
+            "geraden": lambda: len(w) in (2, 4, 6) and all(abs(x) <= 20 for x in w) and all(abs(b) < 6 + 6 * abs(m) for m, b in zip(w[::2], w[1::2], strict=True)),
+            "rechteck": lambda: len(w) == 2 and min(w) > 0,
+            "dreieck": lambda: len(w) == 3 and min(w) > 0 and 2 * max(w) < sum(w),
+            "kreis": lambda: len(w) == 1 and w[0] > 0,
+            "bruch": lambda: len(w) == 2 and all(x == int(x) for x in w) and 1 <= w[1] <= 24 and 0 <= w[0] <= w[1],
+            "balken": lambda: 1 <= len(w) <= 12 and len(self.namen) == len(w) and min(w) >= 0 and max(w) > 0,
+        }[self.art]()
+        if not ok:
+            raise ValueError("Werte passen nicht zur Zeichnung")
+        return self
+
+
 class NiveauTeil(BaseModel):
     zusatz: str = ""
     items: list[Item] = Field(min_length=1, max_length=26)
+    figur: Figur | None = None
 
 
 class Aufgabe(BaseModel):
@@ -72,6 +105,9 @@ class Aufgabe(BaseModel):
     auftrag: str
     zeilen: int = Field(ge=0, le=20)
     niveaus: dict[Niveau, NiveauTeil]
+    # Dateiname eines Bildes im Ordner „bilder“ und, wenn die KI es kennen soll, seine Beschreibung
+    bild: str = Field("", pattern=r"^([0-9a-f]{16}\.(png|jpg))?$")
+    bildtext: str = ""
 
 
 Feld = Literal["titel", "auftrag", "zusatz", "punkt", "notiz", "frage", "loesung", "sonst"]
@@ -111,6 +147,13 @@ class Arbeit(BaseModel):
     schluessel: list[int] = []
 
 
+class Wort(BaseModel):
+    """Ein schwieriges Wort mit Erklärung."""
+
+    wort: str = Field(min_length=1, max_length=60)
+    erklaerung: str = Field(min_length=1, max_length=300)
+
+
 class Blatt(BaseModel):
     titel: str
     fach: str
@@ -124,6 +167,15 @@ class Blatt(BaseModel):
     # None bei einem gewöhnlichen Arbeitsblatt
     arbeit: Arbeit | None = None
     pruefung: Pruefung | None = None
+    # Bilder aus den Vorlagen, zur Auswahl beim Bearbeiten
+    bilder: list[str] = []
+    # Bei zwei Gruppen „A“, „B“, …; vergeben merkt sich beim Original die schon erzeugten
+    gruppe: str = ""
+    vergeben: list[str] = []
+    # Zusatz zum Ordnernamen, z. B. „Übung“ oder „Nachschreibarbeit“
+    fassung: str = ""
+    checkliste: list[str] = []
+    woerter: list[Wort] = []
 
 
 FolienArt = Literal["frage", "erklaerung", "beispiel", "aufgaben", "merke"]

@@ -6,7 +6,7 @@
 
 The app starts in German. You switch it to English in the [first step of the setup](#1-switch-to-english). The worksheets, exams and the commands for the Terminal stay in German.
 
-**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Create an exam](#create-an-exam) · [Create slides](#create-slides) · [AI review](#have-it-reviewed-by-the-ai) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
+**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Create an exam](#create-an-exam) · [Create slides](#create-slides) · [Pictures and drawings](#pictures-and-drawings) · [Make more](#make-more-from-a-finished-sheet) · [Word](#save-as-word) · [Whole lesson](#create-a-whole-lesson) · [AI review](#have-it-reviewed-by-the-ai) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
 
 > **Check every worksheet before you use it.** An AI writes the tasks and solutions, and it makes mistakes. The app only recalculates simple arithmetic itself.
 >
@@ -29,7 +29,7 @@ Reading, searching and making PDFs happen on your Mac, also with the [search by 
 - a Mac with Safari 17.2 or newer (to check, open Safari and choose **Safari > About Safari** in the menu at the top)
 - an internet connection
 - an account with some credit at [Eden AI](https://app.edenai.run/) or [OpenRouter](https://openrouter.ai/). These services pass your request on to the AI. Eden AI is the default.
-- your own worksheets as PDF, Word, PowerPoint or text. You can also work without them. The tasks are then based only on the curriculum and your description.
+- your own worksheets as PDF, Word, PowerPoint or text, or photos and scans of them. You can also work without them. The tasks are then based only on the curriculum and your description.
 
 ## Install
 
@@ -100,6 +100,8 @@ For OpenRouter, you find the keys at [openrouter.ai/keys](https://openrouter.ai/
 ![Collection with tasks that were read in](bilder/en/3-sammlung.png)
 
 *The picture shows the app in a browser. Its own window also has the button **Choose folder** at the top right.*
+
+**Photos and scans.** Scanned PDFs are read like other files. Photos (JPEG, PNG, HEIC) are read when you pick a single photo, or a folder with **Also read photos in the folder** ticked. The text is recognised on your Mac, free of charge, and nothing is sent. Recognition makes mistakes, above all in formulas such as fractions, and it does not read handwriting reliably. Such tasks are marked "please check". Click the task in the table, correct the text, delete any names and click **Save text**. Until you do that, the app never suggests the task as a template on its own.
 
 The app splits each file into single tasks. Your files stay where they are and are not changed. If you add or change files later, read the folder in again. Deleted files stay in the collection. To remove them, use `uebung entfernen` in the Terminal, followed by the path of the file or folder.
 
@@ -228,6 +230,39 @@ You write formulas as in [worksheets](#4-improve-it). Some programs do not show 
 
 Like everything the AI writes, you have to check the slides before you use them. Finished slides are listed under **Worksheets** on the left.
 
+## Pictures and drawings
+
+**Pictures from your worksheets.** When you read in PDF, Word or PowerPoint files, the app keeps their pictures with the task next to them. After **Find matches**, a picture appears below its template. To use it, tick the template and write what it shows in **Describe the picture to use it**, for example "Rechteck, 4 cm breit und 6 cm hoch" (a rectangle). Only your description is sent, never the picture. The AI then writes tasks that fit it, and the app prints the picture next to the task.
+
+You can also add or remove a picture later: click the pencil next to a task, then **Use** on a picture from your templates, or **Choose your own picture**. This is free. Drawings made of shapes inside Word, and drawings that are lines inside a PDF, are not taken over. Take a screenshot of them and add it as your own picture.
+
+**Drawings with exact values.** Tick **Drawings** next to the levels. The AI may then add number lines, coordinate systems with points and straight lines, rectangles, triangles, circles, fraction strips and bar charts. The app draws them itself from the values, so labels and lengths are right. Each level can have its own values. In the editing window you can remove a drawing. Slides have no pictures or drawings.
+
+## Make more from a finished sheet
+
+Open a finished worksheet or exam and click **Make from this**. Each choice is one request. You see the price and what is sent, and nothing goes out until you click **Send**. The result is a new sheet in its own folder, which you can edit and print like any other.
+
+| Choice | You get |
+|---|---|
+| **Group B with other numbers** | The same tasks and points with other numbers. The pages of the two groups say "Gruppe A" and "Gruppe B". Start from group A for a third group. |
+| **Retake exam** (for a worksheet: **New version with other numbers**) | The same without a group letter, for pupils who missed the exam. |
+| **Practice sheet with checklist** | Similar tasks to practise with, and a list "Ich kann …" with boxes for "sicher" (sure) and "noch üben" (still to practise). |
+| **Simple language and word list** | The same tasks in simple German and a list of difficult words. You can also choose only one of the two. Numbers and solutions stay as they are. |
+
+Read the notes after creating. The app tells you, for example, if a question still has the same numbers, or if it kept the old wording because a number would have changed. If a task has a picture, check that the picture fits the new numbers. In language lessons, the wording itself may be what is tested.
+
+If the AI delivers only some of the tasks of a second group or a simpler version, nothing is saved as a sheet. The usable tasks are remembered, and the next attempt only asks for the missing ones.
+
+## Save as Word
+
+Open a worksheet or exam and click **Save as Word**. You get one Word file for each level and one with the solutions, in the same folder as the PDFs. This is free. Formulas are Word formulas that you can edit, and drawings are pictures. The look is similar to the PDF, not identical, and your own layout is not used.
+
+Changes in Word do not come back into the app. If you changed a Word file and save again, your file is kept and the new one gets a number, for example `G (2).docx`.
+
+## Create a whole lesson
+
+Click **New sheet** and then **Whole lesson**. Describe the lesson and click **Find matches**. You get slides, a worksheet with 4 tasks and homework with 2 tasks that fit each other, in three folders. There are three requests, one after the other. The price shown includes all of them, also one repeat each for missing tasks. If one step fails, you keep what is finished.
+
 ## Have it reviewed by the AI
 
 In a review, the AI looks for mistakes in a worksheet, an exam or slides. It solves the tasks itself and compares its results with the solutions, also for word problems. A [different model](#6-choose-an-ai-model-optional) than the one that wrote the tasks may find mistakes the first one misses. A review costs one more request. There are two ways:
@@ -253,7 +288,7 @@ Under **Settings**, the section **AI review** has a description each for workshe
 
 ## Privacy and copyright
 
-- **Only this is sent to the AI:** your description, subject, class, levels, number of tasks or slides, the ticked standards and templates, and fixed rules for the AI. For an exam, also the working time and permitted aids. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. The same applies to slides. For a review, it sends the finished worksheet or slides with solutions, the standards, your description of the worksheet and your description of the review. Everything goes to the service you chose.
+- **Only this is sent to the AI:** your description, subject, class, levels, number of tasks or slides, the ticked standards and templates, and fixed rules for the AI. For an exam, also the working time and permitted aids. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. The same applies to slides. If you describe pictures, the descriptions are sent, not the pictures. **Make from this** sends the finished sheet's tasks, without pupils' data, its standards, and for an exam its points and working time. A whole lesson passes the slide titles and points on to the worksheet, and its tasks on to the homework. For a review, it sends the finished worksheet or slides with solutions, the standards, your description of the worksheet and your description of the review. Everything goes to the service you chose.
 - **The search by meaning sends nothing.** Only the language model is downloaded once, from huggingface.co.
 - **Do not write anything about pupils in the description.** Before you create a worksheet, check under **What is sent?** whether the templates contain names. The app does not remove them.
 - **Copyright:** The app does not check whether you may send a template to an AI. You decide this, for example for pages from a textbook. Only tick what you are allowed to send.
@@ -262,7 +297,7 @@ Under **Settings**, the section **AI review** has a description each for workshe
 
 ## Costs
 
-Loading the curriculum, reading in files, searching, editing and making PDFs are free. Only **Create worksheet**, **Create exam** and **Create slides** cost money, one request each, and a [review](#have-it-reviewed-by-the-ai) costs one more. You see the estimated price next to the button first. The price in the picture above is only an example. If tasks or slides are missing from the answer, the app asks at most once more. This costs extra, at worst the same amount again.
+Loading the curriculum, reading in files, searching, editing and making PDFs are free. Only **Create worksheet**, **Create exam**, **Create slides** and each choice under **Make from this** cost money, one request each. A whole lesson is three requests, and a [review](#have-it-reviewed-by-the-ai) costs one more. You see the estimated price next to the button first. The price in the picture above is only an example. If tasks or slides are missing from the answer, the app asks at most once more. This costs extra, at worst the same amount again.
 
 If a request could exceed the monthly limit, it is not sent. You can see what you have used under **Settings**. If you send exactly the same request again, you get a free copy of the first worksheet without your changes. If tasks were missing the first time, the request is sent again. For new tasks, change the description a little.
 
@@ -276,8 +311,8 @@ If a request could exceed the monthly limit, it is not sent. You can see what yo
 | "This request could cost up to …" | Your monthly limit is too low. Raise it under **Settings** or wait until next month. |
 | A folder "does not exist" | Check the path. It uses the English folder name even if the Finder shows a German one, for example `~/Documents/Mathe`. |
 | The window does not open or stays empty. | `uebung start --browser` opens the app in the browser. The button **Choose folder** is missing there. Type the folder instead, for example `~/Documents/Mathe`. |
-| "No readable text found" | The file is probably a scan or photo. The app cannot read these yet. |
-| A file is missing, and there is no message. | The app only reads PDF, Word, PowerPoint and text. It skips other files such as photos or Pages documents. Save Pages documents as PDF. |
+| "No readable text found" | The file has no text the app can recognise. Try a sharper, straight photo. |
+| A file is missing, and there is no message. | The app reads PDF, Word, PowerPoint and text from a folder, and photos only with **Also read photos in the folder** ticked. It skips other files such as Pages documents. Save them as PDF. |
 | An old `.ppt` file is not read. | Install [LibreOffice](https://www.libreoffice.org) or save the file as `.pptx`. |
 | My task is not offered as a template. | Check subject and class under **Collection**. The subject must be `Mathematik` or `M`, not "Mathe" or "Maths". Use a word in your description that appears in the task, or turn on the [search by meaning](#5-turn-on-search-by-meaning-optional). |
 | "The language model cannot be loaded" | Check the internet connection and click **Load and turn on** again. A school network may block huggingface.co. Then try it at home. |
@@ -286,8 +321,6 @@ If a request could exceed the monthly limit, it is not sent. You can see what yo
 | A model is "not available" or "no longer available". | The service does not offer it any more. Choose [another one](#6-choose-an-ai-model-optional) under **Settings** and click **Save**. |
 | The models have no prices. | The app could not load the list. The reason is shown below it. Check the internet connection and open **Settings** again. |
 | My subject is not in the list. | Some versions exist only as PDF. They cannot be loaded yet. |
-
-The app does not take over pictures and drawings from your worksheets, and it cannot create any.
 
 ## Advanced use
 
@@ -301,6 +334,7 @@ uebung einlesen ~/Documents/Mathe --fach M --klasse 6
 uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 uebung klassenarbeit "Bruchrechnung" --fach M --klasse 6 --zeit 45 --hilfsmittel "Taschenrechner"
 uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
+uebung stunde "Brüche addieren" --fach M --klasse 6
 ```
 
 | Command | Purpose |
@@ -312,6 +346,15 @@ uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 | `uebung folien … --vorschau` | shows the request for slides. `--frisch`, `--standard` and `--aufgabe` work here too. |
 | `uebung neu … --pruefen` | has the result reviewed by the AI afterwards. Also works with `uebung klassenarbeit`, `uebung folien` and `uebung los`. |
 | `uebung pruefen FOLDER` | has a finished worksheet, exam or slides reviewed. `--vorschau` only shows the request. |
+| `uebung neu … --zeichnungen` | lets the AI add drawings; also for `klassenarbeit` and `stunde` |
+| `uebung neu … --aufgabe 12 --bild "12=Rechteck, 4 cm mal 6 cm"` | uses the picture of task 12 from your collection |
+| `uebung bild FOLDER 2 photo.png` | puts a picture on task 2 of a finished sheet; without a file it is removed |
+| `uebung variante FOLDER` | group B; `--nachschrieb` for a retake |
+| `uebung ueben FOLDER` | practice sheet with checklist |
+| `uebung sprache FOLDER` | simple language and word list; `--nicht-einfach` or `--keine-woerter` for only one |
+| `uebung word FOLDER` | saves Word files |
+| `uebung einlesen FOLDER --fotos` | also reads photos |
+| `uebung text 12` | shows the text of task 12; `--aendern` opens an editor |
 | `uebung sammlung brüche` | searches for tasks and shows their numbers |
 | `uebung entfernen FOLDER` | takes files out of the collection without deleting them |
 | `uebung plan suchen "Flächeninhalt" --fach M` | searches for standards |
@@ -360,4 +403,4 @@ uebung pdf FOLDER --layout schule           # tries it on a finished worksheet
 uebung einstellen --layout schule           # uses it from now on
 ```
 
-Font, colours, header and arrangement are in `layout.typ`, written in the typesetting language [Typst](https://typst.app/docs). To add a school logo, put it in the same folder and insert it with `#image("logo.png", width: 2cm)`. In the window, you choose the layout under **Settings**. A new layout appears there after you restart the app. Finished PDFs only change when you run `uebung pdf FOLDER`. Exams use your layout if it contains `daten.arbeit`, like the built-in one. Otherwise the app uses the built-in one for them, so that no points are missing. The layout does not apply to slides. You change their look in PowerPoint.
+Font, colours, header and arrangement are in `layout.typ`, written in the typesetting language [Typst](https://typst.app/docs). To add a school logo, put it in the same folder and insert it with `#image("logo.png", width: 2cm)`. In the window, you choose the layout under **Settings**. A new layout appears there after you restart the app. Finished PDFs only change when you run `uebung pdf FOLDER`. Sheets with points, pictures, drawings, a group letter, a checklist or a word list use your layout only if it shows them, like the built-in one (a new layout made now does). Otherwise the app uses the built-in one for them, so that nothing is missing. The layout does not apply to slides. You change their look in PowerPoint.

@@ -3,13 +3,14 @@
 import base64
 import secrets
 from collections.abc import Awaitable, Callable
+from functools import partial
 from pathlib import Path
 
 import typer
 from nicegui import app, native, run, ui
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bildungsplan, dienst, erzeugen, folien, pruefung, satz
+from . import ableiten, bilder, bildungsplan, dienst, erzeugen, folien, pruefung, satz, stunde
 from . import einstellungen as ein
 from .arbeit import lies_schluessel, punktezeile, zeige_schluessel
 from .ki import ANBIETER, BLATT, FOLIEN, KLASSENARBEIT, Zugang
@@ -18,6 +19,7 @@ from .praesentation import klartext
 from .sammlung import Treffer
 from .texte import SPRACHEN, geld, lesebericht, pruefpreis, setze_sprache, txt
 
+GANZE_STUNDE = "stunde"
 KLASSEN = ["5", "6", "7", "8", "9", "10"]
 GRUEN = "#1d4a3a"
 
@@ -125,7 +127,7 @@ class Oberflaeche:
         with self.willkommen:
             ui.label(txt("Lade zuerst unter Einstellungen einen Bildungsplan und trage deinen API-Schlüssel ein. Unter Sammlung liest du deine Arbeitsblätter ein."))
         with ui.card().classes("w-full"):
-            self.art = ui.toggle({BLATT.name: txt("Arbeitsblatt"), KLASSENARBEIT.name: txt("Klassenarbeit"), FOLIEN.name: txt("Folien")}, value=BLATT.name, on_change=self._wechsle_art).props("no-caps")
+            self.art = ui.toggle({BLATT.name: txt("Arbeitsblatt"), KLASSENARBEIT.name: txt("Klassenarbeit"), FOLIEN.name: txt("Folien"), GANZE_STUNDE: txt("Ganze Stunde")}, value=BLATT.name, on_change=self._wechsle_art).props("no-caps")
             self.wunsch = ui.input(txt("Was soll entstehen?"), placeholder=txt("z. B. Bruchrechnung, Thema Fußball"), on_change=self._veraltet).classes("w-full text-lg").props("maxlength=1000")
             ui.label(txt("Bitte keine Namen oder andere Angaben über Schülerinnen und Schüler eintragen.")).classes("text-caption text-grey-7")
             with ui.row().classes("w-full items-center"):
@@ -133,12 +135,17 @@ class Oberflaeche:
                 self.klasse = ui.select(KLASSEN, label=txt("Klasse"), clearable=True, on_change=self._veraltet).classes("w-28")
                 self.anzahl = ui.number(txt("Aufgaben"), value=4, min=1, max=10, precision=0, on_change=self._veraltet).classes("w-28")
                 self.niveaus = {n: ui.checkbox(name, value=True, on_change=self._veraltet) for n, name in niveaunamen().items()}
+                self.zeichnungen = ui.checkbox(txt("Zeichnungen"), value=False, on_change=self._veraltet)
+                with self.zeichnungen:
+                    ui.tooltip(txt("Die KI darf Zahlenstrahl, Koordinatensystem, Figuren und Diagramme mit genauen Werten zeichnen lassen."))
             with ui.row().classes("w-full items-center") as self.rahmen:
                 self.minuten = ui.number(txt("Arbeitszeit in Minuten"), value=45, min=10, max=240, precision=0, on_change=self._veraltet).classes("w-44")
                 self.hilfsmittel = ui.input(txt("Hilfsmittel"), placeholder=txt("keine"), on_change=self._veraltet).classes("w-80").props("maxlength=200 stack-label")
             self.rahmen.visible = False
             self.anzahlhinweis = ui.label(txt("Titel- und Lösungsfolien kommen dazu.")).classes("text-caption text-grey-7")
             self.anzahlhinweis.visible = False
+            self.stundenhinweis = ui.label(txt("Entsteht: Folien, ein Arbeitsblatt mit 4 Aufgaben und eine Hausaufgabe mit 2 Aufgaben.")).classes("text-caption text-grey-7")
+            self.stundenhinweis.visible = False
             suchen = ui.button(txt("Passendes suchen"), icon="search", on_click=lambda: self.arbeite(suchen, self._suche)).props("no-caps")
             self.wunsch.on("keydown.enter", lambda: self.arbeite(suchen, self._suche))
         with ui.card().classes("w-full") as self.auswahl:
@@ -167,19 +174,31 @@ class Oberflaeche:
 
     def _zeige_pruefkosten(self) -> None:
         v = self.vorhaben
+        if isinstance(v, stunde.Stunde):
+            # Der Gesamtpreis oben enthält die Prüfung schon.
+            v.pruefen = self.pruefwahl.value
+            self.pruefkosten.text = txt("Im Preis enthalten.") if v.pruefen else ""
+            self.kosten.text = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.folien.modell.id)
+            return
         self.pruefkosten.text = pruefpreis(v) if v and self.pruefwahl.value else ""
 
     def _wechsle_art(self) -> None:
         self._veraltet()
         neu = self.art.value == FOLIEN.name
         arbeit = self.art.value == KLASSENARBEIT.name
+        ganz = self.art.value == GANZE_STUNDE
+        self.anzahl.visible = not ganz
+        self.stundenhinweis.visible = ganz
         self.neutitel.text = txt("Neue Folien") if neu else txt("Neue Klassenarbeit") if arbeit else txt("Neues Arbeitsblatt")
         self.anzahl.props(f'label="{txt("Folien") if neu else txt("Aufgaben")}"')
         self.anzahl.min, self.anzahl.max = (4, 15) if neu else (1, 10)
         self.anzahl.value = 8 if neu else 5 if arbeit else 4
         self.anzahlhinweis.visible = neu
         self.rahmen.visible = arbeit
-        self.los.text = txt("Folien erzeugen") if neu else txt("Klassenarbeit erzeugen") if arbeit else txt("Arbeitsblatt erzeugen")
+        self.zeichnungen.visible = not neu
+        if ganz:
+            self.neutitel.text = txt("Neue Stunde")
+        self.los.text = txt("Stunde erzeugen") if ganz else txt("Folien erzeugen") if neu else txt("Klassenarbeit erzeugen") if arbeit else txt("Arbeitsblatt erzeugen")
 
     def _zeige_faecher(self) -> None:
         plaene = bildungsplan.lade(self.e.pfad)
@@ -195,17 +214,19 @@ class Oberflaeche:
             raise Fehler(txt("Bitte ein Fach wählen. Bildungspläne lädst du unter Einstellungen."))
         if not niveaus:
             raise Fehler(txt("Bitte mindestens ein Niveau wählen."))
-        art = next(a for a in (BLATT, KLASSENARBEIT, FOLIEN) if a.name == self.art.value)
+        ganz = self.art.value == GANZE_STUNDE
+        art = next((a for a in (BLATT, KLASSENARBEIT, FOLIEN) if a.name == self.art.value), BLATT)
         if art is FOLIEN and not 4 <= (self.anzahl.value or 0) <= 15:
             raise Fehler(txt("Bitte 4 bis 15 Folien wählen."))
-        if art is not FOLIEN and not 1 <= (self.anzahl.value or 0) <= 10:
+        if not ganz and art is not FOLIEN and not 1 <= (self.anzahl.value or 0) <= 10:
             raise Fehler(txt("Bitte 1 bis 10 Aufgaben wählen."))
         rahmen = {}
         if art is KLASSENARBEIT:
             if not 10 <= (self.minuten.value or 0) <= 240:
                 raise Fehler(txt("Bitte eine Arbeitszeit von 10 bis 240 Minuten angeben."))
             rahmen = {"minuten": int(self.minuten.value), "hilfsmittel": (self.hilfsmittel.value or "").strip()}
-        return {"art": art, "rahmen": rahmen, "wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value)}
+        return {"art": art, "rahmen": rahmen, "wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value or 1), "ganz": ganz,
+                "zeichnungen": art is not FOLIEN and self.zeichnungen.value}
 
     def _veraltet(self) -> None:
         """Nach jeder Änderung wird neu gesucht, damit nie etwas anderes gesendet wird als angezeigt."""
@@ -229,14 +250,22 @@ class Oberflaeche:
             if not standards:
                 ui.label(txt("Keinen passenden Standard gefunden. Oft hilft ein genauerer Wunsch.")).classes("text-grey-7")
         self.vorlagen = {}
+        self.bildwahl: dict[tuple[int, str], ui.input] = {}
         with self.vorlagenliste:
             for t in aufgaben:
                 with ui.row().classes("w-full items-start no-wrap"):
                     box = ui.checkbox(t.titel, value=t.id in gewaehlt, on_change=lambda: self._berechne(a))
                     ui.label(t.pfad.name).classes("text-caption text-grey-7 q-mt-sm")
+                    if t.ungeprueft:
+                        ui.label(txt("Text erkannt, noch nicht geprüft")).classes("text-caption text-negative q-mt-sm")
                     with box:
                         ui.tooltip(t.text[:600]).classes("whitespace-pre-wrap text-body2")
                 self.vorlagen[t.id] = box
+                for name in t.bilder if a["art"] is not FOLIEN and not a["ganz"] else ():
+                    with ui.row().classes("w-full items-center no-wrap q-pl-lg"):
+                        zeige_bild(erzeugen.bildordner() / name, "w-24")
+                        self.bildwahl[t.id, name] = ui.input(txt("Bild beschreiben, um es zu verwenden"), placeholder=txt("z. B. Rechteck, 4 cm breit und 6 cm hoch"),
+                                                             on_change=lambda: self._berechne(a)).classes("grow").props("maxlength=200 debounce=800")
             if not aufgaben:
                 ui.label(txt("Keine passende Aufgabe gefunden. Unter Sammlung kannst du Arbeitsblätter einlesen.")).classes("text-grey-7")
         self.auswahl.visible = True
@@ -251,16 +280,23 @@ class Oberflaeche:
         self.anfrage.text = ""
         self._zeige_pruefkosten()
         try:
-            v = await run.io_bound(erzeugen.plane, self.e, self._zugang(self.e.anbieter), a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"], art=a["art"], **a["rahmen"],
-                                   aufgaben=[i for i, b in self.vorlagen.items() if b.value], standards=[i for i, b in self.standards.items() if b.value])
+            wahl = {"fach": a["fach"], "klasse": a["klasse"], "niveaus": a["niveaus"], "zeichnungen": a["zeichnungen"],
+                    "aufgaben": [i for i, b in self.vorlagen.items() if b.value], "standards": [i for i, b in self.standards.items() if b.value]}
+            zugang = self._zugang(self.e.anbieter)
+            if a["ganz"]:
+                v = await run.io_bound(partial(stunde.plane, self.e, zugang, a["wunsch"], pruefen=self.pruefwahl.value, **wahl))
+            else:
+                v = await run.io_bound(partial(erzeugen.plane, self.e, zugang, a["wunsch"], anzahl=a["anzahl"], art=a["art"], **a["rahmen"],
+                                               bilder=[(name, feld.value or "") for (i, name), feld in self.bildwahl.items() if self.vorlagen[i].value], **wahl))
         except Fehler as x:
             if stand == self.stand:
                 self.kosten.text = str(x)
             return
         if stand == self.stand:
             self.vorhaben = v
-            self.kosten.text = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id)
-            self.anfrage.text = v.anfrage
+            erstes = v.folien if isinstance(v, stunde.Stunde) else v
+            self.kosten.text = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=erstes.modell.id)
+            self.anfrage.text = "\n\n---\n\n".join(x.anfrage for x in v.teile) if isinstance(v, stunde.Stunde) else v.anfrage
             self._zeige_pruefkosten()
             self.los.enable()
 
@@ -268,6 +304,9 @@ class Oberflaeche:
         if self.vorhaben is None:
             return
         v, e = self.vorhaben, self.e
+        if isinstance(v, stunde.Stunde):
+            await self._erzeuge_stunde(v)
+            return
         erg, ordner = await run.io_bound(lambda: dienst.erstelle(e, v, dienst.zugang(e), pruefen=e.pruefen))
         text = txt("Fertig, aus dem Speicher ohne neue Kosten.") if erg.aus_speicher else txt("Fertig. Kosten: {kosten}.", kosten=geld(erg.kosten))
         if erg.fehlend:
@@ -278,6 +317,18 @@ class Oberflaeche:
         self._zeige_verbrauch()
         self.reiter.value = "Arbeitsblätter"
         self._oeffne(ordner)
+
+    async def _erzeuge_stunde(self, s: stunde.Stunde) -> None:
+        e = self.e
+        try:
+            r = await run.io_bound(lambda: stunde.erstelle(e, s, dienst.zugang(e)))
+        finally:
+            self._zeige_verbrauch()
+        ui.notify(txt("Fertig. Kosten: {kosten}.", kosten=geld(r.kosten)), type="positive")
+        if r.hinweise:
+            ui.notify("\n".join(r.hinweise), type="warning", multi_line=True, timeout=0, close_button="OK", classes="whitespace-pre-line")
+        self.reiter.value = "Arbeitsblätter"
+        self._zeige_liste()
 
     # --- Arbeitsblätter ---
 
@@ -323,6 +374,12 @@ class Oberflaeche:
                 self.ansicht = ui.toggle([*blatt.niveaus], value=blatt.niveaus[0], on_change=self._zeige_vorschau)
                 self.mit_loesung = ui.switch(txt("Lösungen"), on_change=self._zeige_vorschau)
                 ui.button(txt("Ordner mit PDFs öffnen"), icon="folder_open", on_click=lambda: typer.launch(str(ordner))).props("no-caps")
+                als_word = ui.button(txt("Als Word speichern"), icon="description", on_click=lambda: self.arbeite(als_word, lambda: self._als_word(ordner))).props("outline no-caps")
+                with ui.button(txt("Daraus machen"), icon="auto_awesome").props("outline no-caps") as machen, ui.menu():
+                    for was, name in (("gruppe", txt("Gruppe B mit anderen Zahlen")), ("nachschrieb", txt("Nachschreibarbeit") if blatt.arbeit else txt("Neue Fassung mit anderen Zahlen")),
+                                      ("ueben", txt("Übungsblatt mit Checkliste")), ("einfach+woerter", txt("Einfache Sprache und Wortliste")),
+                                      ("einfach", txt("Nur einfache Sprache")), ("woerter", txt("Nur Wortliste"))):
+                        ui.menu_item(name, lambda was=was: self.arbeite(machen, lambda: self._leite_ab(ordner, was))).mark(f"machen-{was}")
             with ui.row().classes("w-full no-wrap items-start"):
                 self.bilder = ui.column().classes("w-3/5")
                 with ui.column().classes("w-2/5 gap-2"):
@@ -342,7 +399,7 @@ class Oberflaeche:
         self.warnung.text = txt("Ergebnis stimmt nicht: {stellen}", stellen='; '.join(falsch)) if falsch else ""
         bereich, wahl = self.bilder, (self.ansicht.value, self.mit_loesung.value)
         try:
-            seiten = await run.io_bound(satz.seitenbilder, self.blatt, self.e.pfad, self.e.layout, *wahl)
+            seiten = await run.io_bound(satz.seitenbilder, self.blatt, self.e.pfad, self.e.layout, *wahl, self.ordner)
         except Fehler as x:
             melde_fehler(str(x))
             return
@@ -405,6 +462,7 @@ class Oberflaeche:
             ui.input(txt("Titel")).bind_value(a, "titel").classes("w-full")
             ui.textarea(txt("Arbeitsanweisung für alle Niveaus")).bind_value(a, "auftrag").props("autogrow").classes("w-full")
             zeilen = ui.number(txt("Schreiblinien je Teilaufgabe"), value=a.zeilen, min=0, max=20, precision=0).classes("w-52")
+            self._bild_felder(a)
             with ui.tabs() as tabs:
                 for n in self.blatt.niveaus:
                     ui.tab(n, label=txt("Niveau {n}", n=n)).props("no-caps")
@@ -432,8 +490,43 @@ class Oberflaeche:
                 ui.button(txt("Abbrechen"), on_click=d.close).props("flat no-caps")
         d.open()
 
+    def _bild_felder(self, a: Aufgabe) -> None:
+        """Bild bei der Aufgabe: eines aus den Vorlagen oder eine eigene Datei."""
+        ordner = self.ordner
+
+        @ui.refreshable
+        def auswahl() -> None:
+            kandidaten = [n for n in dict.fromkeys([a.bild, *self.blatt.bilder]) if n and (ordner / "bilder" / n).is_file()]
+            with ui.row().classes("items-center"):
+                ui.label(txt("Bild"))
+                for nr, name in enumerate(kandidaten, 1):
+                    with ui.column().classes("items-center gap-0"):
+                        zeige_bild(ordner / "bilder" / name, "w-24")
+                        if name == a.bild:
+                            ui.button(txt("Entfernen"), on_click=lambda: waehle("")).props("flat dense no-caps")
+                        else:
+                            ui.button(txt("Verwenden"), on_click=lambda name=name: waehle(name)).props(f'outline dense no-caps aria-label="{txt("Bild {nummer} verwenden", nummer=nr)}"')
+                ui.upload(label=txt("Eigenes Bild wählen"), auto_upload=True, max_file_size=bilder.GROESSTE_DATEI, on_upload=lade).props("accept=image/* flat bordered").classes("w-64")
+
+        def waehle(name: str) -> None:
+            if name != a.bild:
+                a.bild, a.bildtext = name, ""
+                auswahl.refresh()
+
+        async def lade(x) -> None:
+            try:
+                waehle(await run.io_bound(dienst.neues_bild, ordner, await x.file.read()))
+            except Fehler as f:
+                melde_fehler(str(f))
+
+        auswahl()
+
     def _niveau_felder(self, a: Aufgabe, n: str) -> None:
         teil = a.niveaus[n]
+        if teil.figur:
+            with ui.row().classes("items-center") as zeile:
+                ui.label(txt("Mit Zeichnung"))
+                ui.button(txt("Zeichnung entfernen"), on_click=lambda: (setattr(teil, "figur", None), zeile.set_visibility(False))).props("flat dense no-caps")
         ui.textarea(txt("Zusatz nur für Niveau {n}", n=n)).bind_value(teil, "zusatz").props("autogrow").classes("w-full")
         self._item_felder(teil.items, mit_punkten=bool(self.blatt.arbeit))
 
@@ -524,6 +617,52 @@ class Oberflaeche:
         ui.notify(txt("Geprüft. Kosten: {kosten}.", kosten=geld(kosten)), type="positive")
         if self.ordner == ordner:
             self._oeffne(ordner)
+
+    async def _bestaetige(self, ueberschrift_: str, preis: str, gesendet: list[str], hinweise: list[str], tu: Callable):
+        """Zeigt Preis und Anfrage, sendet erst nach Zustimmung und hält das Fenster bis zum Ende offen."""
+        # Nicht im Menü anlegen, aus dem der Aufruf kommt: Das schließt sich und mit ihm der Dialog.
+        with self.blattbereich, ui.dialog().props("persistent") as d, ui.card().classes("w-full").style("max-width: 700px"):
+            ui.label(ueberschrift_).classes("text-lg font-bold")
+            ui.label(preis)
+            for h in hinweise:
+                ui.label(h).classes("text-negative")
+            with ui.expansion(txt("Was wird gesendet?")).classes("w-full"):
+                for text in gesendet:
+                    ui.label(text).classes("whitespace-pre-wrap text-caption")
+            with ui.row() as knoepfe:
+                ui.button(txt("Senden"), on_click=lambda: d.submit(True)).props("no-caps")
+                ui.button(txt("Abbrechen"), on_click=lambda: d.submit(False)).props("flat no-caps")
+            laeuft = ui.row().classes("items-center")
+            with laeuft:
+                ui.spinner()
+                ui.label(txt("Die KI arbeitet …"))
+            laeuft.visible = False
+        try:
+            if not await d:
+                return None
+            knoepfe.visible, laeuft.visible = False, True
+            d.open()
+            return await run.io_bound(tu)
+        finally:
+            d.close()
+            self._zeige_verbrauch()
+
+    async def _als_word(self, ordner: Path) -> None:
+        dateien = await run.io_bound(dienst.speichere_word, ordner)
+        ui.notify(txt("Gespeichert: {dateien}", dateien=", ".join(d.name for d in dateien)), type="positive")
+        typer.launch(str(ordner))
+
+    async def _leite_ab(self, ordner: Path, was: str) -> None:
+        z = await run.io_bound(dienst.zugang, self.e)
+        v = await run.io_bound(ableiten.plane, self.e, z, ordner, was)
+        preis = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id)
+        r = await self._bestaetige(txt("Neues Blatt aus diesem machen"), preis, [v.anfrage, v.art.regeln], v.hinweise, lambda: ableiten.erzeuge(self.e, v, z))
+        if r is None:
+            return
+        ui.notify(txt("Fertig. Kosten: {kosten}.", kosten=geld(r.kosten)), type="positive")
+        if r.hinweise:
+            ui.notify("\n".join(r.hinweise), type="warning", multi_line=True, timeout=0, close_button="OK", classes="whitespace-pre-line")
+        self._oeffne(r.ordner)
 
     # --- Folien ---
 
@@ -635,12 +774,41 @@ class Oberflaeche:
                 self.quellfach = ui.input(txt("Fach (freiwillig)"), placeholder="M").classes("w-40")
                 self.quellklasse = ui.select(KLASSEN, label=txt("Klasse"), clearable=True).classes("w-28")
                 lesen = ui.button(txt("Einlesen"), on_click=lambda: self.arbeite(lesen, self._lies_ein)).props("no-caps")
-            ui.label(txt("PDF, Word, PowerPoint, Text.")).classes("text-caption text-grey-7")
+            self.fotos = ui.checkbox(txt("Auch Fotos aus dem Ordner lesen"))
+            ui.label(txt("PDF, Word, PowerPoint, Text, Fotos und Scans. Fotos und Scans werden auf diesem Computer erkannt; bitte prüfe den Text.")).classes("text-caption text-grey-7")
             self.lesebericht = ui.label().classes("whitespace-pre-wrap")
         self.suchfeld = ui.input(txt("Sammlung durchsuchen"), on_change=self._zeige_sammlung).props("debounce=250 clearable").classes("w-full")
-        spalten = [("titel", txt("Aufgabe")), ("datei", txt("Datei")), ("fach", txt("Fach")), ("klasse", txt("Klasse"))]
+        ui.label(txt("Zum Ansehen oder Verbessern eine Aufgabe anklicken.")).classes("text-caption text-grey-7")
+        spalten = [("titel", txt("Aufgabe")), ("datei", txt("Datei")), ("fach", txt("Fach")), ("klasse", txt("Klasse")), ("stand", txt("Hinweis"))]
         self.tabelle = ui.table(columns=[{"name": n, "label": t, "field": n, "align": "left"} for n, t in spalten], rows=[], row_key="id", pagination=25).classes("w-full")
+        self.tabelle.on("rowClick", lambda x: self._bearbeite_text(x.args[1]["id"]))
         self._zeige_treffer(erzeugen.sammlung(self.e).alle())
+
+    def _bearbeite_text(self, nummer: int) -> None:
+        t = next((t for t in erzeugen.sammlung(self.e).alle() if t.id == nummer), None)
+        if t is None:
+            return
+        with ui.dialog() as d, ui.card().classes("w-full").style("max-width: 850px"):
+            ui.label(f"{t.titel} · {t.pfad.name}").classes("text-lg font-bold")
+            if t.ungeprueft:
+                ui.label(txt("Dieser Text wurde erkannt und kann Fehler enthalten, vor allem bei Formeln. Bitte lösche auch Namen. Erst nach dem Speichern wird er als Vorlage vorgeschlagen.")).classes("text-negative")
+            for name in t.bilder:
+                zeige_bild(erzeugen.bildordner() / name, "w-48")
+            feld = ui.textarea(txt("Text"), value=t.text).props("autogrow").classes("w-full").mark("aufgabentext")
+            with ui.row():
+                async def speichere() -> None:
+                    try:
+                        await run.io_bound(dienst.aendere_text, self.e, nummer, feld.value or "")
+                    except Fehler as x:
+                        melde_fehler(str(x))
+                        return
+                    d.close()
+                    self._veraltet()
+                    await self._zeige_sammlung()
+
+                ui.button(txt("Text speichern"), on_click=speichere).props("no-caps")
+                ui.button(txt("Abbrechen"), on_click=d.close).props("flat no-caps")
+        d.open()
 
     async def _waehle_ordner(self) -> None:
         import webview
@@ -651,7 +819,9 @@ class Oberflaeche:
     async def _lies_ein(self) -> None:
         if not (self.quelle.value or "").strip():
             raise Fehler(txt("Bitte einen Ordner oder eine Datei angeben."))
-        b = await self._mit_fortschritt(self.lesebericht, dienst.lies_ein, self.e, [Path(self.quelle.value.strip())], (self.quellfach.value or "").strip() or None, self.quellklasse.value)
+        b = await self._mit_fortschritt(self.lesebericht, partial(dienst.lies_ein, fotos=self.fotos.value), self.e, [Path(self.quelle.value.strip())], (self.quellfach.value or "").strip() or None, self.quellklasse.value)
+        # Nummern der Aufgaben können sich geändert haben.
+        self._veraltet()
         self.lesebericht.text = "\n".join([*lesebericht(b), *(f"{p.name}: {t}" for p, t in b.fehler)])
         await self._zeige_sammlung()
 
@@ -667,7 +837,7 @@ class Oberflaeche:
             self._zeige_treffer(treffer)
 
     def _zeige_treffer(self, treffer: list[Treffer]) -> None:
-        self.tabelle.rows = [{"id": t.id, "titel": t.titel, "datei": t.pfad.name, "fach": t.fach, "klasse": t.klasse} for t in treffer[:500]]
+        self.tabelle.rows = [{"id": t.id, "titel": t.titel, "datei": t.pfad.name, "fach": t.fach, "klasse": t.klasse, "stand": txt("bitte prüfen") if t.ungeprueft else ""} for t in treffer[:500]]
         self.tabelle.update()
 
     # --- Einstellungen ---
@@ -830,6 +1000,12 @@ class Oberflaeche:
         p = await self._mit_fortschritt(self.planbericht, dienst.lade_plan, self.e, self.eintraege[self.planwahl.value])
         self._zeige_faecher()
         self.planbericht.text = "\n".join([txt("{fach} ({version}): {zahl} Standards geladen.", fach=p.fach, version=p.version, zahl=sum(len(b.standards) for b in p.bereiche)), *(f"{m.ort}: {m.text}" for m in p.meldungen)])
+
+
+def zeige_bild(datei: Path, breite: str) -> None:
+    if datei.is_file():
+        art = "jpeg" if datei.suffix == ".jpg" else "png"
+        ui.image(f"data:image/{art};base64," + base64.b64encode(datei.read_bytes()).decode()).classes(breite).props(f'alt="{txt("Bild")}"')
 
 
 def ueberschrift(text: str) -> None:

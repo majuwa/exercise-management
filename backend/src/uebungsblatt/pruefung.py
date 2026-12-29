@@ -119,6 +119,10 @@ def schreibe_anfrage(werk: Werk) -> str:
             zeilen = [f"Folie {nr} ({t.art}): {t.titel}", *(f"punkt ({k}) {p}" for k, p in enumerate(t.punkte, 1)), *([f"notiz: {t.notiz}"] if t.notiz else [])]
         else:
             zeilen = [f"Aufgabe {nr}: {t.titel}", f"auftrag: {t.auftrag}", *(f"[{n}] zusatz: {teil.zusatz}" for n, teil in t.niveaus.items() if teil.zusatz)]
+            # Damit die Prüfung nicht bemängelt, was auf dem Blatt zu sehen ist.
+            if t.bild:
+                zeilen.append(f"Bild bei der Aufgabe: {t.bildtext or 'von der Lehrkraft eingefügt'}")
+            zeilen += [f"[{n}] Zeichnung {teil.figur.art}: Werte {teil.figur.werte}{f', Namen {teil.figur.namen}' if teil.figur.namen else ''}" for n, teil in t.niveaus.items() if teil.figur]
         zeilen += [f"[{n}] ({k}) {a.f}" for n, liste in _items(t) for k, a in enumerate(liste, 1)]
         aus.append("\n".join(zeilen))
         if l := [f"[{n}] ({k}) {a.l}" for n, liste in _items(t) for k, a in enumerate(liste, 1)]:

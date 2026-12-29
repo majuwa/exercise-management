@@ -4,13 +4,13 @@ import json
 import math
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass, field, replace
+from typing import Any, get_args
 
 import httpx
 from pydantic import ValidationError
 
-from .modelle import NIVEAUS, Anbieter, Arbeit, Aufgabe, Bezug, Fehler, Folie, Niveau
+from .modelle import NIVEAUS, Anbieter, Arbeit, Aufgabe, Bezug, Fehler, FigurArt, Folie, Niveau
 from .texte import txt
 
 ANBIETER: dict[str, tuple[str, str]] = {
@@ -26,6 +26,21 @@ REGELN = """Du schreibst Übungsaufgaben für die Sekundarstufe I in Baden-Würt
 - Formeln als LaTeX zwischen $...$, Lücken als ___. Dezimalkomma in Formeln als {,}. Sonst reiner Text, kein Markdown.
 - Vorlagen zeigen Art und Stil. Neue Zahlen, Namen und Kontexte verwenden, nichts abschreiben.
 - Rechne jede Lösung nach. Nichts verlangen, was ein Bild braucht, das nicht da ist."""
+
+OHNE_BILD = "Nichts verlangen, was ein Bild braucht, das nicht da ist."
+
+REGELN_ZEICHNUNG = """Zeichnungen: Wo eine Zeichnung beim Verstehen hilft, trage sie in „zeichnungen“ ein; die App zeichnet sie zwischen Arbeitsanweisung und Teilaufgaben. nr = Nummer der Aufgabe in deiner Liste ab 1, niveau = für welches Niveau, höchstens eine je Aufgabe und Niveau. Werte dürfen die Lösung nicht verraten.
+art, werte, namen:
+- zahlenstrahl: [von, bis, Schritt, markierte Zahlen...], namen der Markierungen, z. B. "A"
+- koordinaten: [x1, y1, x2, y2, ...], namen der Punkte
+- geraden: [m1, b1, ...] für y = m·x + b, höchstens 3, namen der Geraden
+- rechteck: [Breite, Höhe], namen = Beschriftung je Seite, z. B. "4 cm", "x"
+- dreieck: [a, b, c] Seitenlängen, namen = Beschriftung von a, b, c
+- kreis: [Radius], namen = [Beschriftung des Radius]
+- bruch: [Zähler, Nenner] als geteilter Streifen mit gefärbten Teilen
+- balken: [Höhen...], namen = je ein Name"""
+
+REGELN_BILDER = """Bilder: Unter „Bilder“ stehen Bilder mit Kennung und Beschreibung, die die App neben eine Aufgabe druckt. Setze bei der Aufgabe, die das Bild braucht, bild auf die Kennung, sonst "". Jedes Bild höchstens einmal und nur, was die Beschreibung hergibt."""
 
 REGELN_FOLIEN = """Du schreibst Folien für eine Unterrichtsstunde der Sekundarstufe I in Baden-Württemberg. Antworte nur mit JSON nach Schema, auf Deutsch (Fremdsprachenunterricht: Inhalt in der Fremdsprache).
 - Ablauf: art "frage" (Einstieg, der neugierig macht), "erklaerung", "beispiel" (ein Schritt je Punkt), "aufgaben" (mindestens eine Folie), zuletzt "merke". Die Folien bauen aufeinander auf und passen zu den Standards.
@@ -61,6 +76,8 @@ class Inhalt:
     standards: list[Bezug]
     vorlagen: list[str] = field(default_factory=list)
     arbeit: Arbeit | None = None
+    # Beschreibungen der Bilder, die verwendet werden dürfen, in der Reihenfolge B1, B2, …
+    bilder: list[str] = field(default_factory=list)
 
 
 def schreibe_kopf(fach: str, klasse: str, niveaus: list[Niveau], standards: list[Bezug]) -> list[str]:
@@ -80,6 +97,8 @@ def schreibe_anfrage(i: Inhalt, art: "Art | None" = None) -> str:
     aus = schreibe_kopf(i.fach, i.klasse, i.niveaus, i.standards)
     if i.vorlagen:
         aus.append("Vorlagen:\n" + "\n".join(f'"""\n{v}\n"""' for v in i.vorlagen))
+    if i.bilder:
+        aus.append("Bilder:\n" + "\n".join(f"B{k}: {t}" for k, t in enumerate(i.bilder, 1)))
     aus.append(f"Wunsch der Lehrkraft: {i.wunsch.strip()}")
     if i.arbeit:
         aus.append(schreibe_rahmen(i.arbeit))
@@ -123,13 +142,72 @@ def schema_folien(niveaus: list[Niveau]) -> dict[str, Any]:
     return objekt(titel=text, folien={"type": "array", "items": folie})
 
 
+def zeichnungsliste(niveaus: list[Niveau]) -> dict[str, Any]:
+    zeichnung = objekt(nr={"type": "integer"}, niveau={"type": "string", "enum": list(niveaus)}, art={"type": "string", "enum": list(get_args(FigurArt))},
+                       werte={"type": "array", "items": {"type": "number"}}, namen={"type": "array", "items": {"type": "string"}})
+    return {"type": "array", "items": zeichnung}
+
+
+def mit_zusaetzen(art: "Art", zeichnungen: bool, bilder: int) -> "Art":
+    """Die Art mit Zeichnungen oder Bildern. Ohne beides bleibt sie unverändert, damit nichts mehr kostet."""
+    if not zeichnungen and not bilder:
+        return art
+    regeln = art.regeln.replace(OHNE_BILD, "Nichts verlangen, was ein Bild braucht, das weder genannt noch gezeichnet ist.")
+    regeln = "\n\n".join([regeln, *([REGELN_ZEICHNUNG] if zeichnungen else []), *([REGELN_BILDER] if bilder else [])])
+
+    def schema_mit(niveaus: list[Niveau]) -> dict[str, Any]:
+        s = art.schema(niveaus)
+        felder = dict(s["properties"])
+        if bilder:
+            je = felder["aufgaben"]["items"]["properties"]
+            aufgabe = objekt(**je, bild={"type": "string", "enum": ["", *(f"B{k}" for k in range(1, bilder + 1))]})
+            felder["aufgaben"] = {"type": "array", "items": aufgabe}
+        if zeichnungen:
+            felder["zeichnungen"] = zeichnungsliste(niveaus)
+        return objekt(**felder)
+
+    def lies(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list]:
+        return art.lies(mit_figuren(roh) if zeichnungen else roh, niveaus, anzahl)
+
+    je_zeichnung = 40 if zeichnungen else 0
+    return replace(art, regeln=regeln, schema=schema_mit, lies=lies, eigener_schluessel=True,
+                   laenge=lambda anzahl, niveaus: art.laenge(anzahl, niveaus) + anzahl * niveaus * je_zeichnung)
+
+
+def mit_figuren(roh: str) -> str:
+    """Hängt jede Zeichnung an ihre Aufgabe und ihr Niveau. Eine unbrauchbare macht die Aufgabe ungültig, denn ohne sie ist sie oft nicht lösbar."""
+    daten = lies_objekt(roh)
+    aufgaben, zeichnungen = daten.get("aufgaben"), daten.get("zeichnungen")
+    if not isinstance(aufgaben, list) or not isinstance(zeichnungen, list):
+        return roh
+    # Fassungen nennen die Nummer jeder Aufgabe, sonst zählt die Reihenfolge.
+    nach_nr = {a["nr"]: a for a in aufgaben if isinstance(a, dict) and type(a.get("nr")) is int}
+    for z in zeichnungen:
+        try:
+            teil = (nach_nr[z["nr"]] if nach_nr else aufgaben[z["nr"] - 1])["niveaus"][z["niveau"]] if z["nr"] >= 1 else None
+            if teil is not None:
+                teil["figur"] = {"art": z.get("art"), "werte": z.get("werte"), "namen": z.get("namen") or []}
+        except (KeyError, IndexError, TypeError):
+            continue
+    return json.dumps(daten, ensure_ascii=False)
+
+
 def lies_objekt(roh: str) -> dict[str, Any]:
     """Das JSON-Objekt aus der Antwort, auch mit Text darum herum. Unlesbares ergibt ein leeres."""
     try:
         daten = json.loads(roh[roh.index("{"):roh.rindex("}") + 1])
     except ValueError:
         return {}
-    return daten if isinstance(daten, dict) else {}
+    return _ohne_steuerzeichen(daten) if isinstance(daten, dict) else {}
+
+
+def _ohne_steuerzeichen(x: Any) -> Any:
+    """Schreibt ein Modell in JSON „\\frac“ mit nur einem Strich, entsteht ein Steuerzeichen. Das wird zurückgeholt."""
+    if isinstance(x, str):
+        return re.sub(r"[\x00-\x08\x0b-\x1f]", "", x.replace("\x0c", "\\f").replace("\x08", "\\b"))
+    if isinstance(x, list):
+        return [_ohne_steuerzeichen(v) for v in x]
+    return {k: _ohne_steuerzeichen(v) for k, v in x.items()} if isinstance(x, dict) else x
 
 
 def _lies_json(roh: str, name: str) -> tuple[str, list]:
@@ -145,7 +223,12 @@ def lies_antwort(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, lis
     aus = []
     for a in liste[:anzahl]:
         try:
+            # Dateinamen kommen nie von der KI, nur eine Kennung wie B1, die erzeugen.py auflöst.
+            kennung = a.get("bild", "") if isinstance(a, dict) else ""
+            if isinstance(a, dict):
+                a = {k: v for k, v in a.items() if k not in ("bild", "bildtext")}
             auf = Aufgabe.model_validate(a)
+            auf.bildtext = kennung if isinstance(kennung, str) else ""
         except ValidationError:
             continue
         if all(n in auf.niveaus for n in niveaus):
@@ -186,6 +269,8 @@ class Art:
     stueck: tuple[str, str]
     # Erwartete Token der Antwort bei dieser Anzahl und so vielen Niveaus
     laenge: Callable[[int, int], int]
+    # True: Regeln und Schema gehören zum Schlüssel des Zwischenspeichers, weil gleiche Anfragen sonst verwechselt würden.
+    eigener_schluessel: bool = False
 
 
 BLATT = Art("arbeitsblatt", REGELN, schema, lies_antwort, ("Aufgabe", "Aufgaben"), lambda anzahl, niveaus: 40 + anzahl * (60 + niveaus * 120))

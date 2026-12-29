@@ -1,9 +1,11 @@
 """Abläufe aus mehreren Schritten, die Fenster und Kommandozeile gemeinsam nutzen. Ohne Ein- und Ausgabe."""
 
 import hashlib
+import json
+from collections.abc import Callable
 from pathlib import Path
 
-from . import bildungsplan, erzeugen, praesentation, pruefung, satz
+from . import bilder, bildungsplan, erzeugen, praesentation, pruefung, satz, word
 from . import einstellungen as ein
 from .bedeutung import Fortschritt, still
 from .ki import BLATT, FOLIEN, Zugang, schaetze
@@ -30,13 +32,16 @@ def pruefe_layout(e: ein.Einstellungen, layout: str) -> None:
         raise Fehler(txt("Das Layout „{layout}“ gibt es nicht. Vorhanden: {vorhanden}", layout=layout, vorhanden=', '.join(vorhanden)))
 
 
-def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False, pruefen: bool = False) -> tuple[erzeugen.Ergebnis, Path]:
+def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False, pruefen: bool = False,
+             anpassen: Callable[[Blatt | Foliensatz], None] | None = None) -> tuple[erzeugen.Ergebnis, Path]:
     """Erzeugt Arbeitsblatt, Klassenarbeit oder Folien, legt sie ab, schreibt die fertigen Dateien und lässt sie, wenn gewünscht, von der KI prüfen."""
     layout = layout or e.layout
     # Vor dem Senden prüfen, damit ein fehlendes Layout kein Geld kostet. Folien benutzen keines.
     if v.art is not FOLIEN:
         pruefe_layout(e, layout)
     erg = erzeugen.erzeuge(v, z, e.limit, frisch)
+    if anpassen:
+        anpassen(erg.werk)
     ordner = erzeugen.lege_ab(erg.werk, e.pfad)
     if isinstance(erg.werk, Foliensatz):
         speichere_folien(ordner, erg.werk)
@@ -90,6 +95,50 @@ def aendere(e: ein.Einstellungen, ordner: Path, blatt: Blatt) -> None:
     ein.schreibe_json(ordner / erzeugen.BLATTDATEI, blatt.model_dump())
 
 
+def neues_bild(ordner: Path, datei: Path | bytes) -> str:
+    """Legt ein von der Lehrkraft gewähltes Bild zum Blatt und gibt seinen Namen zurück."""
+    ziel = ordner / "bilder"
+    if isinstance(datei, Path):
+        return bilder.lies_datei(datei, ziel)
+    if name := bilder.merke(datei, ziel):
+        return name
+    raise Fehler(txt("Dieses Bild lässt sich nicht lesen. Möglich sind zum Beispiel PNG und JPEG."))
+
+
+def setze_bild(e: ein.Einstellungen, ordner: Path, nummer: int, datei: Path | None) -> None:
+    """Fügt ein Bild bei einer Aufgabe ein oder nimmt es mit None wieder heraus."""
+    blatt = erzeugen.lies_blatt(ordner / erzeugen.BLATTDATEI)
+    if not 1 <= nummer <= len(blatt.aufgaben):
+        raise Fehler(txt("Aufgabe {nummer} gibt es auf diesem Blatt nicht.", nummer=nummer))
+    blatt.aufgaben[nummer - 1].bild = neues_bild(ordner, datei) if datei else ""
+    blatt.aufgaben[nummer - 1].bildtext = ""
+    aendere(e, ordner, blatt)
+
+
+def speichere_word(ordner: Path) -> list[Path]:
+    """Schreibt Word-Dateien neben die PDFs. Eine seitdem geänderte Datei bleibt, dann entsteht eine neue daneben."""
+    blatt = erzeugen.lies_blatt(ordner / erzeugen.BLATTDATEI)
+    merkzettel = ordner / "word.json"
+    try:
+        summen = json.loads(merkzettel.read_text("utf-8"))
+    except (OSError, ValueError):
+        summen = {}
+    aus = []
+    # Erst alles berechnen, dann schreiben.
+    for name, inhalt in word.schreibe(blatt, ordner):
+        ziel, nr = ordner / name, 2
+        while ziel.exists() and hashlib.sha256(ziel.read_bytes()).hexdigest() != summen.get(ziel.name):
+            ziel, nr = ordner / f"{Path(name).stem} ({nr}).docx", nr + 1
+        try:
+            ziel.write_bytes(inhalt)
+        except OSError as x:
+            raise Fehler(txt("{datei} lässt sich nicht schreiben. Ist sie noch in Word geöffnet?", datei=ziel.name)) from x
+        summen[ziel.name] = hashlib.sha256(inhalt).hexdigest()
+        aus.append(ziel)
+    ein.schreibe_json(merkzettel, summen)
+    return aus
+
+
 def faecher() -> list[bildungsplan.FachEintrag]:
     return bildungsplan.lies_faecher(bildungsplan.netz()(bildungsplan.LISTE))
 
@@ -103,12 +152,19 @@ def lade_plan(e: ein.Einstellungen, fach: bildungsplan.FachEintrag, fortschritt:
     return plan
 
 
-def lies_ein(e: ein.Einstellungen, pfade: list[Path], fach: str | None = None, klasse: str | None = None, fortschritt: Fortschritt = still) -> Bericht:
+def lies_ein(e: ein.Einstellungen, pfade: list[Path], fach: str | None = None, klasse: str | None = None, fortschritt: Fortschritt = still, fotos: bool = False) -> Bericht:
     """Liest Dateien in die Sammlung ein und bereitet die Suche nach Bedeutung vor."""
     s = erzeugen.sammlung(e)
-    b = s.einlesen(pfade, fach, klasse)
+    b = s.einlesen(pfade, fach, klasse, fotos)
     s.gleiche_bedeutung_ab(fortschritt)
     return b
+
+
+def aendere_text(e: ein.Einstellungen, nummer: int, text: str) -> None:
+    """Verbessert den Text einer Aufgabe in der Sammlung, samt Vektor für die Suche nach Bedeutung."""
+    s = erzeugen.sammlung(e)
+    s.setze_text(nummer, text)
+    s.gleiche_bedeutung_ab(still)
 
 
 def entferne(e: ein.Einstellungen, pfad: Path) -> int:
