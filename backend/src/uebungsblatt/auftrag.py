@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from .modelle import NIVEAUS, Fehler, Herkunft, Niveau
+from .modelle import NIVEAUS, Fehler, Niveau
 from .texte import txt
 
 NAME = "uebung.toml"
@@ -15,7 +15,6 @@ VORLAGE = """# Angaben für alle Arbeitsblätter in diesem Ordner und seinen Unt
 
 fach = "M"             # Kürzel oder Name, siehe „uebung plan faecher“
 klasse = "6"
-herkunft = "verlag"    # eigen, offen oder verlag (verlag wird nie an die KI gesendet)
 
 # Was „uebung los“ erzeugen soll. Für weitere Blätter den Abschnitt wiederholen.
 # Bitte keine Angaben über Schülerinnen und Schüler eintragen.
@@ -58,7 +57,6 @@ class Auftrag(BaseModel):
 
     fach: str | None = None
     klasse: str | None = None
-    herkunft: Herkunft | None = None
     blatt: list[BlattAuftrag] = []
 
     _klasse = field_validator("klasse", mode="before")(BlattAuftrag.klasse_als_text.__func__)
@@ -95,7 +93,7 @@ class Angaben:
             if ordner not in self._gelesen:
                 self._gelesen[ordner] = lies(ordner / NAME) if (ordner / NAME).is_file() else None
             if a := self._gelesen[ordner]:
-                aus = Auftrag(fach=aus.fach or a.fach, klasse=aus.klasse or a.klasse, herkunft=aus.herkunft or a.herkunft)
+                aus = Auftrag(fach=aus.fach or a.fach, klasse=aus.klasse or a.klasse)
             if ordner == wurzel or ordner == ordner.parent:
                 return aus
             ordner = ordner.parent

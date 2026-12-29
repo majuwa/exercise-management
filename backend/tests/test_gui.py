@@ -26,8 +26,7 @@ async def test_vom_ordner_zum_pdf(user: User, material, umgebung, anbieter, monk
     monkeypatch.setattr(gui.typer, "launch", geoeffnet.append)
     (material / "buch").mkdir()
     (material / "buch" / "seite.txt").write_text("Aufgabe 1\nBrüche aus dem Buch addieren.")
-    (material / "buch" / "uebung.toml").write_text('herkunft = "verlag"')
-    (material / "uebung.toml").write_text('herkunft = "eigen"')
+    (material / "buch" / "uebung.toml").write_text('fach = "D"')
     gui.richte_ein("k")
     await user.open("/?k=k")
     await user.should_not_see("Lade zuerst unter Einstellungen")
@@ -44,7 +43,6 @@ async def test_vom_ordner_zum_pdf(user: User, material, umgebung, anbieter, monk
     user.find("Was soll entstehen?").type("Brüche addieren")
     next(iter(user.find(kind=ui.number, content="Aufgaben").elements)).value = 2
     user.find("Passendes suchen").click()
-    await user.should_see("Verlagsmaterial, wird nicht gesendet", retries=30)
     await user.should_see("Etwa ", retries=30)
     assert "Kürze die Brüche" in anfrage(user)
     assert "aus dem Buch" not in anfrage(user)

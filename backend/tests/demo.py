@@ -31,9 +31,7 @@ Aufgabe 3: Brüche im Alltag
 In einer Klasse mit 24 Kindern kommen $\\frac{3}{8}$ mit dem Rad. Wie viele Kinder sind das?
 """,
     "umfang-rechteck.txt": "Aufgabe 1: Umfang\nBerechne den Umfang eines Rechtecks mit a = 5 cm und b = 3 cm.\nAufgabe 2: Zaun\nEin Garten ist 12 m lang und 8 m breit. Wie lang wird der Zaun?",
-    "uebung.toml": 'fach = "M"\nklasse = "6"\nherkunft = "eigen"\n',
-    "Schulbuch/uebung.toml": 'herkunft = "verlag"\n',
-    "Schulbuch/seite-42.txt": "Aufgabe 1: Brüche am Zahlenstrahl\nZeichne einen Zahlenstrahl und trage die Brüche ein.\nAufgabe 2: Gemischte Zahlen\nSchreibe als Bruch.",
+    "uebung.toml": 'fach = "M"\nklasse = "6"\n',
 }
 
 

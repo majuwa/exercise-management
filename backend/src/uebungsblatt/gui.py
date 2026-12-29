@@ -19,10 +19,6 @@ KLASSEN = ["5", "6", "7", "8", "9", "10"]
 GRUEN = "#1d4a3a"
 
 
-def herkunftsnamen() -> dict[str, str]:
-    return {"": txt("wie in uebung.toml"), "eigen": txt("Selbst erstellt"), "offen": txt("Freie Lizenz (OER)"), "verlag": txt("Verlagsmaterial")}
-
-
 def niveaunamen() -> dict[str, str]:
     return {"G": txt("G grundlegend"), "M": txt("M mittel"), "E": txt("E erweitert")}
 
@@ -158,7 +154,7 @@ class Oberflaeche:
         standards, aufgaben = await run.io_bound(erzeugen.vorschlaege, self.e, a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"])
         if stand != self.stand:
             return
-        gewaehlt = {t.id for t in erzeugen.waehle_vorlagen(aufgaben, 3)[0]}
+        gewaehlt = {t.id for t in erzeugen.waehle_vorlagen(aufgaben, 3)}
         self.standardliste.clear()
         self.vorlagenliste.clear()
         with self.standardliste:
@@ -168,11 +164,9 @@ class Oberflaeche:
         self.vorlagen = {}
         with self.vorlagenliste:
             for t in aufgaben:
-                gesperrt = t.herkunft == "verlag"
                 with ui.row().classes("w-full items-start no-wrap"):
                     box = ui.checkbox(t.titel, value=t.id in gewaehlt, on_change=lambda: self._berechne(a))
-                    ui.label(t.pfad.name + (txt(" · Verlagsmaterial, wird nicht gesendet") if gesperrt else "")).classes("text-caption text-grey-7 q-mt-sm")
-                    box.set_enabled(not gesperrt)
+                    ui.label(t.pfad.name).classes("text-caption text-grey-7 q-mt-sm")
                     with box:
                         ui.tooltip(t.text[:600]).classes("whitespace-pre-wrap text-body2")
                 self.vorlagen[t.id] = box
@@ -361,14 +355,13 @@ class Oberflaeche:
                 if app.native.main_window:
                     ui.button(txt("Ordner wählen"), icon="folder_open", on_click=self._waehle_ordner).props("outline no-caps")
             with ui.row().classes("w-full items-center"):
-                self.herkunft = ui.select(herkunftsnamen(), value="", label=txt("Herkunft")).classes("w-56")
                 self.quellfach = ui.input(txt("Fach (freiwillig)"), placeholder="M").classes("w-40")
                 self.quellklasse = ui.select(KLASSEN, label=txt("Klasse"), clearable=True).classes("w-28")
                 lesen = ui.button(txt("Einlesen"), on_click=lambda: self.arbeite(lesen, self._lies_ein)).props("no-caps")
-            ui.label(txt("PDF, Word, PowerPoint, Text. Ohne Angabe der Herkunft gilt neues Material als Verlagsmaterial und wird nie an die KI gesendet.")).classes("text-caption text-grey-7")
+            ui.label(txt("PDF, Word, PowerPoint, Text.")).classes("text-caption text-grey-7")
             self.lesebericht = ui.label().classes("whitespace-pre-wrap")
         self.suchfeld = ui.input(txt("Sammlung durchsuchen"), on_change=self._zeige_sammlung).props("debounce=250 clearable").classes("w-full")
-        spalten = [("titel", txt("Aufgabe")), ("datei", txt("Datei")), ("herkunft", txt("Herkunft")), ("fach", txt("Fach")), ("klasse", txt("Klasse"))]
+        spalten = [("titel", txt("Aufgabe")), ("datei", txt("Datei")), ("fach", txt("Fach")), ("klasse", txt("Klasse"))]
         self.tabelle = ui.table(columns=[{"name": n, "label": t, "field": n, "align": "left"} for n, t in spalten], rows=[], row_key="id", pagination=25).classes("w-full")
         self._zeige_sammlung()
 
@@ -381,15 +374,14 @@ class Oberflaeche:
     async def _lies_ein(self) -> None:
         if not (self.quelle.value or "").strip():
             raise Fehler(txt("Bitte einen Ordner oder eine Datei angeben."))
-        b = await run.io_bound(erzeugen.sammlung(self.e).einlesen, [Path(self.quelle.value.strip())], self.herkunft.value or None, (self.quellfach.value or "").strip() or None, self.quellklasse.value)
+        b = await run.io_bound(erzeugen.sammlung(self.e).einlesen, [Path(self.quelle.value.strip())], (self.quellfach.value or "").strip() or None, self.quellklasse.value)
         self.lesebericht.text = "\n".join([*lesebericht(b), *(f"{p.name}: {t}" for p, t in b.fehler)])
         self._zeige_sammlung()
 
     def _zeige_sammlung(self) -> None:
         s, suche = erzeugen.sammlung(self.e), (self.suchfeld.value or "").strip()
         treffer = s.suche(suche) if suche else s.alle()
-        namen = herkunftsnamen()
-        self.tabelle.rows = [{"id": t.id, "titel": t.titel, "datei": t.pfad.name, "herkunft": namen[t.herkunft], "fach": t.fach, "klasse": t.klasse} for t in treffer[:500]]
+        self.tabelle.rows = [{"id": t.id, "titel": t.titel, "datei": t.pfad.name, "fach": t.fach, "klasse": t.klasse} for t in treffer[:500]]
         self.tabelle.update()
 
     # --- Einstellungen ---

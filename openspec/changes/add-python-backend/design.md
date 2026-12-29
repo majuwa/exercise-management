@@ -54,9 +54,9 @@ NiceGUI serves the window from a local address. Only `127.0.0.1` is used, foreig
 
 The interface sends exactly the request it shows. Every change to the choice clears the prepared request until it is calculated again.
 
-### Publisher material
+### Copyright of the material
 
-New files count as publisher material until marked otherwise. Such tasks are never sent. The command says how many were left out.
+The app does not mark or block material by origin. Every task in the collection can be used as a template. Teachers decide what they may send. They see the chosen templates and the full request before anything is sent.
 
 ## Risks / Trade-offs
 
