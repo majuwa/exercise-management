@@ -266,7 +266,9 @@ def _aus_eden(m: dict) -> Modell | None:
 
 def _aus_openrouter(m: dict) -> Modell | None:
     kann = m.get("supported_parameters") or []
-    if "structured_outputs" not in kann:
+    # Varianten wie „:batch“ sind billiger, beantworten aber keine einzelnen Anfragen.
+    wege = m.get("endpoints") or []
+    if "structured_outputs" not in kann or (wege and not any(w.endswith("/chat/completions") for w in wege)):
         return None
     denken = (_kleinste((m.get("reasoning") or {}).get("supported_efforts")) or "low") if "reasoning" in kann else None
     p = m.get("pricing") or {}

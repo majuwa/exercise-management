@@ -45,7 +45,7 @@ def test_geld_in_beiden_sprachen():
     assert (texte.geld(0.00064), texte.geld(1.5)) == ("0.064 US cents", "1.50 $")
 
 
-async def test_sprache_im_fenster_wechseln(user: User, umgebung):
+async def test_sprache_im_fenster_wechseln(user: User, umgebung, anbieter):
     gui.richte_ein("k")
     await user.open("/?k=k")
     await user.should_see("Neues Arbeitsblatt")

@@ -15,7 +15,7 @@ from . import folien as folienseiten
 from .ki import FOLIEN, Zugang
 from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Foliensatz
 from .praesentation import klartext
-from .texte import geld, lesebericht, setze_sprache, txt
+from .texte import geld, lesebericht, pruefpreis, setze_sprache, txt
 
 app = typer.Typer(help="Neue Arbeitsblätter aus eigenen Arbeitsblättern und dem Bildungsplan.", no_args_is_help=True, pretty_exceptions_enable=False, add_completion=False)
 @app.callback()
@@ -155,7 +155,7 @@ def _frage_und_erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, zugang: Zuga
         typer.echo(txt("  keine passenden Aufgaben gefunden"))
     typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id, name=zugang.name))
     if pruefen:
-        typer.echo(txt("Prüfung: etwa {kosten}, höchstens {hoechstens}", kosten=geld(v.pruefkosten[0]), hoechstens=geld(v.pruefkosten[1])))
+        typer.echo(pruefpreis(v))
     if vorschau:
         typer.echo("\n" + v.anfrage)
         return None
@@ -409,6 +409,7 @@ def einstellen(
     ordner: Annotated[Path | None, typer.Option(help="Ordner für Bildungspläne, Layouts und Arbeitsblätter")] = None,
     anbieter: Annotated[Anbieter | None, typer.Option()] = None,
     modell: Annotated[str | None, typer.Option(help="Modell für den gewählten Anbieter")] = None,
+    pruefmodell: Annotated[str | None, typer.Option(help="Modell für die KI-Prüfung beim gewählten Anbieter; \"\" nimmt dasselbe wie zum Erzeugen")] = None,
     limit: Annotated[float | None, typer.Option(min=0, help="höchstens so viele US-Dollar im Monat")] = None,
     layout: Annotated[str | None, typer.Option()] = None,
     sprache: Annotated[Literal["de", "en"] | None, typer.Option(help="Sprache der App: de oder en")] = None,
@@ -423,6 +424,8 @@ def einstellen(
         e.anbieter = anbieter
     if modell:
         setattr(e, f"modell_{e.anbieter}", modell)
+    if pruefmodell is not None:
+        setattr(e, f"pruefmodell_{e.anbieter}", pruefmodell.strip())
     if limit is not None:
         e.limit = limit
     if layout:
@@ -438,4 +441,4 @@ def einstellen(
         e = dienst.stelle_suche_ein(e, suche, _zeige_fortschritt)
         _zeige_fortschritt("")
     summe, anfragen = ein.kosten_monat()
-    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nSuche:    {suche}\nPrüfung:  {pruefen}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, suche=e.suche, pruefen=txt("an") if e.pruefen else txt("aus"), limit=e.limit, kosten=geld(summe), anfragen=anfragen))
+    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nSuche:    {suche}\nPrüfung:  {pruefen}, Modell {pruefmodell}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, suche=e.suche, pruefen=txt("an") if e.pruefen else txt("aus"), pruefmodell=e.pruefmodell, limit=e.limit, kosten=geld(summe), anfragen=anfragen))

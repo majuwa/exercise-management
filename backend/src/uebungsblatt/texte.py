@@ -12,6 +12,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from .erzeugen import Vorhaben
     from .sammlung import Bericht
 
 SPRACHEN = {"de": "Deutsch", "en": "English"}
@@ -37,6 +38,13 @@ def txt(text: str, /, **werte: object) -> str:
 def geld(x: float) -> str:
     betrag = txt("{cent:.2g} US-Cent", cent=x * 100) if x < 1 else f"{x:.2f} $"
     return betrag.replace(".", ",") if _sprache == "de" else betrag
+
+
+def pruefpreis(v: Vorhaben) -> str:
+    """Was eine anschließende KI-Prüfung kostet, oder warum sie nicht geht."""
+    if v.pruefmodell is None:
+        return txt("Prüfung nicht möglich: Das gewählte Modell dafür gibt es nicht mehr. Bitte unter Einstellungen ein anderes wählen.")
+    return txt("Prüfung: etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.pruefkosten[0]), hoechstens=geld(v.pruefkosten[1]), id=v.pruefmodell.id)
 
 
 def lesebericht(b: Bericht) -> list[str]:

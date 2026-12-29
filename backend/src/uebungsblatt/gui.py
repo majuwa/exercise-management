@@ -12,10 +12,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import bildungsplan, dienst, erzeugen, folien, pruefung, satz
 from . import einstellungen as ein
 from .ki import ANBIETER, BLATT, FOLIEN, Zugang
-from .modelle import NIVEAUS, Aufgabe, Befund, Blatt, Fehler, Folie, Foliensatz, Item
+from .modelle import NIVEAUS, Anbieter, Aufgabe, Befund, Blatt, Fehler, Folie, Foliensatz, Item
 from .praesentation import klartext
 from .sammlung import Treffer
-from .texte import SPRACHEN, geld, lesebericht, setze_sprache, txt
+from .texte import SPRACHEN, geld, lesebericht, pruefpreis, setze_sprache, txt
 
 KLASSEN = ["5", "6", "7", "8", "9", "10"]
 GRUEN = "#1d4a3a"
@@ -54,7 +54,8 @@ def richte_ein(schluessel: str) -> None:
 class Oberflaeche:
     def __init__(self, e: ein.Einstellungen) -> None:
         self.e = e
-        self.zugang: Zugang | None = None
+        self.zugaenge: dict[Anbieter, Zugang] = {}
+        self.modelle_von: Anbieter | None = None
         self.vorhaben: erzeugen.Vorhaben | None = None
         self.stand = 0
         self.beschaeftigt = False
@@ -77,6 +78,14 @@ class Oberflaeche:
                 self._sammlung()
             with ui.tab_panel("Einstellungen"):
                 self._einstellungen()
+        # Erst beim Öffnen der Einstellungen laden: Der Start bleibt schnell und geht auch ohne Internet.
+        self.reiter.on_value_change(lambda x: self._lade_modelle() if x.value == "Einstellungen" else None)
+
+    def _zugang(self, anbieter: Anbieter) -> Zugang:
+        """Immer derselbe Zugang je Anbieter, damit die Modellliste nur einmal geladen wird."""
+        if anbieter not in self.zugaenge:
+            self.zugaenge[anbieter] = dienst.zugang(self.e.model_copy(update={"anbieter": anbieter}), mit_schluessel=False)
+        return self.zugaenge[anbieter]
 
     async def arbeite(self, knopf: ui.button, f: Callable[[], Awaitable[None]]) -> None:
         """Führt eine längere Arbeit aus: Knopf zeigt sie an, bekannte Probleme erscheinen als Satz."""
@@ -149,7 +158,7 @@ class Oberflaeche:
 
     def _zeige_pruefkosten(self) -> None:
         v = self.vorhaben
-        self.pruefkosten.text = txt("Prüfung: etwa {kosten}, höchstens {hoechstens}", kosten=geld(v.pruefkosten[0]), hoechstens=geld(v.pruefkosten[1])) if v and self.pruefwahl.value else ""
+        self.pruefkosten.text = pruefpreis(v) if v and self.pruefwahl.value else ""
 
     def _wechsle_art(self) -> None:
         self._veraltet()
@@ -225,10 +234,8 @@ class Oberflaeche:
         self.kosten.text = txt("Kosten werden berechnet …")
         self.anfrage.text = ""
         self._zeige_pruefkosten()
-        if self.zugang is None or self.zugang.anbieter != self.e.anbieter:
-            self.zugang = dienst.zugang(self.e, mit_schluessel=False)
         try:
-            v = await run.io_bound(erzeugen.plane, self.e, self.zugang, a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"], art=a["art"],
+            v = await run.io_bound(erzeugen.plane, self.e, self._zugang(self.e.anbieter), a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"], art=a["art"],
                                    aufgaben=[i for i, b in self.vorlagen.items() if b.value], standards=[i for i, b in self.standards.items() if b.value])
         except Fehler as x:
             if stand == self.stand:
@@ -632,8 +639,13 @@ class Oberflaeche:
             self._zeige_suchart()
         with ui.card().classes("w-full"):
             ui.label(txt("KI-Zugang")).classes("font-bold")
-            anbieter = ui.radio({k: v[0] for k, v in ANBIETER.items()}, value=self.e.anbieter).props("inline")
+            self.anbieter = ui.radio({k: v[0] for k, v in ANBIETER.items()}, value=self.e.anbieter, on_change=self._lade_modelle).props("inline")
             schluessel = ui.input(txt("API-Schlüssel"), password=True, placeholder=txt("wird im Schlüsselbund gespeichert")).classes("w-96")
+            with ui.row().classes("w-full items-center"):
+                self.modell = ui.select({}, label=txt("Modell zum Erzeugen"), with_input=True).classes("w-96").mark("modell")
+                self.pruefmodell = ui.select({}, label=txt("Modell für die KI-Prüfung"), with_input=True).classes("w-96").mark("pruefmodell")
+            self.modellstand = ui.label().classes("text-caption text-grey-7")
+            self._zeige_modelle({})
             limit = ui.number(txt("Höchstens US-Dollar im Monat"), value=self.e.limit, min=0, max=1000).classes("w-60")
             self.verbrauch = ui.label().classes("text-caption text-grey-7")
             layouts = satz.layouts(self.e.pfad)
@@ -643,7 +655,9 @@ class Oberflaeche:
                 if limit.value is None:
                     melde_fehler(txt("Bitte eine Monatsgrenze angeben."))
                     return
-                self.e = self.e.model_copy(update={"anbieter": anbieter.value, "limit": float(limit.value), "layout": layout.value})
+                self.e = self.e.model_copy(update={
+                    "anbieter": self.anbieter.value, "limit": float(limit.value), "layout": layout.value,
+                    f"modell_{self.anbieter.value}": self.modell.value, f"pruefmodell_{self.anbieter.value}": self.pruefmodell.value})
                 try:
                     ein.speichere(self.e)
                     if (schluessel.value or "").strip():
@@ -682,6 +696,39 @@ class Oberflaeche:
                 ui.button(txt("Beschreibungen speichern"), on_click=speichere_beschreibungen).props("no-caps")
                 ui.button(txt("Mitgelieferte wiederherstellen"), on_click=setze_zurueck).props("flat no-caps")
         self._zeige_verbrauch()
+
+    async def _lade_modelle(self) -> None:
+        anbieter = self.anbieter.value
+        if anbieter == self.modelle_von:
+            # Schon geladen. Eine noch nicht gespeicherte Wahl bleibt stehen.
+            return
+        self.modelle_von = None
+        self._zeige_modelle({})
+        self.modellstand.text = txt("Modelle werden geladen …")
+        try:
+            preise = await run.io_bound(dienst.modellpreise, self.e, self._zugang(anbieter))
+        except Fehler as x:
+            if anbieter == self.anbieter.value:
+                self.modellstand.text = str(x)
+            return
+        # Inzwischen kann ein anderer Anbieter gewählt sein.
+        if anbieter == self.anbieter.value:
+            self.modelle_von = anbieter
+            self._zeige_modelle(preise)
+            self.modellstand.text = txt("{zahl} Modelle, günstigste zuerst. Der Preis gilt ungefähr für ein Arbeitsblatt mit 4 Aufgaben auf drei Niveaus oder für dessen Prüfung. Sehr günstige Modelle können mehr Fehler machen.", zahl=len(preise))
+
+    def _zeige_modelle(self, preise: dict[str, tuple[float, float]]) -> None:
+        """Füllt beide Listen. Ohne Preise steht darin nur die gespeicherte Wahl."""
+        anbieter = self.anbieter.value
+        for feld, name, i in ((self.modell, "modell", 0), (self.pruefmodell, "pruefmodell", 1)):
+            wahl = getattr(self.e, f"{name}_{anbieter}")
+            optionen = {id: f"{id} · {geld(p[i])}" for id, p in sorted(preise.items(), key=lambda x: x[1][i])}
+            if wahl not in optionen:
+                # Auch eine Wahl, die der Anbieter nicht mehr hat, bleibt sichtbar, statt still zu verschwinden.
+                optionen = {wahl: txt("{id} (nicht verfügbar)", id=wahl) if preise else wahl} | optionen
+            if name == "pruefmodell":
+                optionen = {"": txt("Dasselbe wie zum Erzeugen")} | {k: v for k, v in optionen.items() if k}
+            feld.set_options(optionen, value=wahl)
 
     def _zeige_suchart(self) -> None:
         self.suchknopf.text = txt("Ausschalten und Sprachmodell löschen") if erzeugen.bedeutung(self.e) else txt("Laden und einschalten")

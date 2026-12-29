@@ -5,6 +5,7 @@
 Alles liegt in einem Wegwerfordner. Nur die KI ist nachgestellt; Bildungspläne kommen wirklich von der Webseite.
 """
 
+import copy
 import json
 import os
 import shutil
@@ -13,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 import httpx
-from conftest import FIXTURES, FalscherAnbieter
+from conftest import FIXTURES, MODELLE, FalscherAnbieter
 
 from uebungsblatt import dienst, gui, ki
 
@@ -87,6 +88,16 @@ BEFUNDE = [
 BEFUNDE_FOLIEN = [_befund(3, "alle", 2, "punkt", "Es fehlt, warum 4 der gemeinsame Nenner ist.", r"4 ist ein Vielfaches von 2, also gemeinsamer Nenner: $\frac{1}{2}=\frac{2}{4}$")]
 
 
+# Weitere Modelle für die Auswahl in den Einstellungen: US-Dollar je Million Token hinein und heraus. Die Preise sind Beispiele.
+WEITERE_MODELLE = {"mistral-5-nano": (0.042, 0.12), "gemma-4-31b-it": (0.083, 0.14), "claude-haiku-5.5": (0.1, 0.5), "mistral-large-4-0": (0.7, 2.1), "gemini-4-neon": (3, 15)}
+
+
+def _modell(id: str, ein: float, aus: float) -> dict:
+    m = copy.deepcopy(MODELLE["data"][0]) | {"id": id}
+    m["endpoints"][0]["pricing"] = {"input_cost_per_token": ein / 1e6, "output_cost_per_token": aus / 1e6}
+    return m
+
+
 class DemoAnbieter(FalscherAnbieter):
     """Antwortet auf jede Anfrage mit demselben Blatt, denselben fünf Folien oder denselben Befunden, gekürzt auf die gewünschte Zahl von Aufgaben."""
 
@@ -115,6 +126,7 @@ if __name__ == "__main__":
             (mathe / name).write_text(text, "utf-8")
         shutil.copy(FIXTURES / "brueche.docx", mathe)
         shutil.copy(FIXTURES / "scan.pdf", mathe)
+        MODELLE["data"] += [_modell(id, *preise) for id, preise in WEITERE_MODELLE.items()]
         falsch = httpx.MockTransport(DemoAnbieter())
         dienst.Zugang = lambda a, s="": ki.Zugang(a, s, transport=falsch)
         gui.native.find_open_port = lambda *a: port
