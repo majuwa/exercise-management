@@ -1,0 +1,82 @@
+name: Prüfen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: pip install uv
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run pytest
+      - name: Echtes Fenster öffnen
+        if: runner.os == 'macOS'
+        run: uv run python tests/fenster.py "$RUNNER_TEMP/fenster.png"
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'macOS'
+        with:
+          name: Fenster-Mac
+          path: ${{ runner.temp }}/fenster.png
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron
+      - run: npm run typecheck
+      - run: npm test
+      - run: xvfb-run -a npm run test:app
+
+  # Die Electron-App ist pausiert. Ihr Mac-Paket entsteht nur, wenn man diesen Ablauf von Hand startet.
+  mac:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx install-electron
+      - run: npm test
+      - run: npm run test:app
+      - run: npm run dist:mac
+      - name: Disk-Image öffnen und App daraus prüfen
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint /tmp/abbild -nobrowse
+          cp -R /tmp/abbild/*.app "$RUNNER_TEMP/"
+          hdiutil detach /tmp/abbild
+          app=$(ls -d "$RUNNER_TEMP"/*.app)
+          codesign --verify --deep --strict "$app"
+          PAKET=$(find "$app/Contents/MacOS" -type f | head -1) npm run test:paket
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Uebungsblatt-Mac
+          path: dist/*.dmg
+          if-no-files-found: error

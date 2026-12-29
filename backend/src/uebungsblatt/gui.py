@@ -1,0 +1,473 @@
+"""Grafische Oberfläche in einem eigenen Fenster. Enthält nur Anzeige und Eingabe; die Abläufe stehen in dienst.py."""
+
+import base64
+import secrets
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+import typer
+from nicegui import app, native, run, ui
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import bildungsplan, dienst, erzeugen, satz
+from . import einstellungen as ein
+from .ki import ANBIETER, Zugang
+from .modelle import NIVEAUS, Aufgabe, Blatt, Fehler, Item
+from .texte import SPRACHEN, geld, lesebericht, setze_sprache, txt
+
+KLASSEN = ["5", "6", "7", "8", "9", "10"]
+GRUEN = "#1d4a3a"
+
+
+def herkunftsnamen() -> dict[str, str]:
+    return {"": txt("wie in uebung.toml"), "eigen": txt("Selbst erstellt"), "offen": txt("Freie Lizenz (OER)"), "verlag": txt("Verlagsmaterial")}
+
+
+def niveaunamen() -> dict[str, str]:
+    return {"G": txt("G grundlegend"), "M": txt("M mittel"), "E": txt("E erweitert")}
+
+
+def starte(fenster: bool = True) -> None:
+    # Die Oberfläche läuft über eine Adresse auf diesem Computer. Der Zufallsschlüssel sorgt dafür,
+    # dass nur das eigene Fenster sie öffnen kann und keine Webseite und kein anderes Programm.
+    schluessel = secrets.token_urlsafe(24)
+    port = native.find_open_port()
+    richte_ein(schluessel)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
+    adresse = f"/?k={schluessel}"
+    if fenster:
+        app.native.window_args.update(url=f"http://127.0.0.1:{port}{adresse}", min_size=(900, 600))
+    ui.run(host="127.0.0.1", port=port, title="Übungsblatt", language="de", reload=False, native=fenster, window_size=(1240, 840) if fenster else None,
+           show=False if fenster else adresse, show_welcome_message=not fenster)
+
+
+def richte_ein(schluessel: str) -> None:
+    @ui.page("/", title="Übungsblatt")
+    def seite(k: str = "") -> None:
+        if not secrets.compare_digest(k.encode(), schluessel.encode()):
+            ui.label(txt("Bitte die App über „uebung start“ öffnen."))
+            return
+        e = ein.lade()
+        setze_sprache(e.sprache)
+        ui.context.client.page.language = {"de": "de", "en": "en-GB"}[e.sprache]
+        Oberflaeche(e)
+
+
+class Oberflaeche:
+    def __init__(self, e: ein.Einstellungen) -> None:
+        self.e = e
+        self.zugang: Zugang | None = None
+        self.vorhaben: erzeugen.Vorhaben | None = None
+        self.stand = 0
+        self.beschaeftigt = False
+        self.ordner: Path | None = None
+        self.eintraege: dict[str, bildungsplan.FachEintrag] = {}
+
+        ui.colors(primary=GRUEN)
+        ui.query("body").style("background: #f4f6f5")
+        with ui.left_drawer(fixed=True, bordered=False).props("width=210").style(f"background: {GRUEN}"):
+            ui.label("Übungsblatt").classes("text-white text-xl font-bold q-mb-md")
+            with ui.tabs().props("vertical inline-label align=left indicator-color=transparent active-bg-color=white active-color=primary no-caps").classes("w-full text-white") as self.reiter:
+                for name, titel, symbol in (("Neues Blatt", txt("Neues Blatt"), "add_circle_outline"), ("Arbeitsblätter", txt("Arbeitsblätter"), "description"), ("Sammlung", txt("Sammlung"), "folder_open"), ("Einstellungen", txt("Einstellungen"), "settings")):
+                    ui.tab(name, label=titel, icon=symbol).classes("justify-start rounded")
+        with ui.tab_panels(self.reiter, value="Neues Blatt", animated=False, keep_alive=True).classes("w-full bg-transparent").style("max-width: 1150px"):
+            with ui.tab_panel("Neues Blatt"):
+                self._neues_blatt()
+            with ui.tab_panel("Arbeitsblätter"):
+                self._arbeitsblaetter()
+            with ui.tab_panel("Sammlung"):
+                self._sammlung()
+            with ui.tab_panel("Einstellungen"):
+                self._einstellungen()
+
+    async def arbeite(self, knopf: ui.button, f: Callable[[], Awaitable[None]]) -> None:
+        """Führt eine längere Arbeit aus: Knopf zeigt sie an, bekannte Probleme erscheinen als Satz."""
+        if self.beschaeftigt:
+            ui.notify(txt("Es läuft schon etwas. Bitte kurz warten."))
+            return
+        self.beschaeftigt = True
+        knopf.props("loading")
+        try:
+            await f()
+        except Fehler as x:
+            melde_fehler(str(x))
+        finally:
+            self.beschaeftigt = False
+            knopf.props(remove="loading")
+
+    # --- Neues Blatt ---
+
+    def _neues_blatt(self) -> None:
+        ueberschrift(txt("Neues Arbeitsblatt"))
+        self.willkommen = ui.card().classes("w-full bg-amber-1")
+        with self.willkommen:
+            ui.label(txt("Lade zuerst unter Einstellungen einen Bildungsplan und trage deinen API-Schlüssel ein. Unter Sammlung liest du deine Arbeitsblätter ein."))
+        with ui.card().classes("w-full"):
+            self.wunsch = ui.input(txt("Was soll entstehen?"), placeholder=txt("z. B. Bruchrechnung, Thema Fußball"), on_change=self._veraltet).classes("w-full text-lg").props("maxlength=1000")
+            ui.label(txt("Bitte keine Namen oder andere Angaben über Schülerinnen und Schüler eintragen.")).classes("text-caption text-grey-7")
+            with ui.row().classes("w-full items-center"):
+                self.fach = ui.select({}, label=txt("Fach"), on_change=self._veraltet).classes("w-64")
+                self.klasse = ui.select(KLASSEN, label=txt("Klasse"), clearable=True, on_change=self._veraltet).classes("w-28")
+                self.anzahl = ui.number(txt("Aufgaben"), value=4, min=1, max=10, precision=0, on_change=self._veraltet).classes("w-28")
+                self.niveaus = {n: ui.checkbox(name, value=True, on_change=self._veraltet) for n, name in niveaunamen().items()}
+            suchen = ui.button(txt("Passendes suchen"), icon="search", on_click=lambda: self.arbeite(suchen, self._suche)).props("no-caps")
+            self.wunsch.on("keydown.enter", lambda: self.arbeite(suchen, self._suche))
+        with ui.card().classes("w-full") as self.auswahl:
+            ui.label(txt("Standards aus dem Bildungsplan")).classes("font-bold")
+            self.standardliste = ui.column().classes("w-full gap-0")
+            ui.label(txt("Vorlagen aus der Sammlung")).classes("font-bold q-mt-md")
+            self.vorlagenliste = ui.column().classes("w-full gap-0")
+            ui.separator()
+            with ui.row().classes("items-center"):
+                self.los = ui.button(txt("Arbeitsblatt erzeugen"), icon="auto_awesome", on_click=lambda: self.arbeite(self.los, self._erzeuge)).props("no-caps")
+                self.kosten = ui.label()
+            with ui.expansion(txt("Was wird gesendet?")).classes("w-full"):
+                self.anfrage = ui.label().classes("whitespace-pre-wrap text-caption").mark("anfrage")
+        self.auswahl.visible = False
+        self._zeige_faecher()
+
+    def _zeige_faecher(self) -> None:
+        plaene = bildungsplan.lade(self.e.pfad)
+        optionen = {p.id: f"{p.fach} ({p.version})" for p in plaene}
+        self.fach.set_options(optionen, value=self.fach.value if self.fach.value in optionen else next(iter(optionen)) if len(optionen) == 1 else None)
+        self.willkommen.visible = not plaene
+
+    def _angaben(self) -> dict:
+        niveaus = [n for n in NIVEAUS if self.niveaus[n].value]
+        if not (self.wunsch.value or "").strip():
+            raise Fehler(txt("Bitte beschreibe kurz, was entstehen soll."))
+        if not self.fach.value:
+            raise Fehler(txt("Bitte ein Fach wählen. Bildungspläne lädst du unter Einstellungen."))
+        if not niveaus:
+            raise Fehler(txt("Bitte mindestens ein Niveau wählen."))
+        if not self.anzahl.value or not 1 <= self.anzahl.value <= 10:
+            raise Fehler(txt("Bitte 1 bis 10 Aufgaben wählen."))
+        return {"wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value)}
+
+    def _veraltet(self) -> None:
+        """Nach jeder Änderung wird neu gesucht, damit nie etwas anderes gesendet wird als angezeigt."""
+        self.stand += 1
+        self.vorhaben = None
+        if hasattr(self, "auswahl"):
+            self.auswahl.visible = False
+
+    async def _suche(self) -> None:
+        a = self._angaben()
+        self._veraltet()
+        stand = self.stand
+        standards, aufgaben = await run.io_bound(erzeugen.vorschlaege, self.e, a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"])
+        if stand != self.stand:
+            return
+        gewaehlt = {t.id for t in erzeugen.waehle_vorlagen(aufgaben, 3)[0]}
+        self.standardliste.clear()
+        self.vorlagenliste.clear()
+        with self.standardliste:
+            self.standards = {b.bezug: ui.checkbox(f"{b.bezug}  {next(iter(b.texte.values()))}", value=i < 3, on_change=lambda: self._berechne(a)) for i, b in enumerate(standards)}
+            if not standards:
+                ui.label(txt("Keinen passenden Standard gefunden. Oft hilft ein genauerer Wunsch.")).classes("text-grey-7")
+        self.vorlagen = {}
+        with self.vorlagenliste:
+            for t in aufgaben:
+                gesperrt = t.herkunft == "verlag"
+                with ui.row().classes("w-full items-start no-wrap"):
+                    box = ui.checkbox(t.titel, value=t.id in gewaehlt, on_change=lambda: self._berechne(a))
+                    ui.label(t.pfad.name + (txt(" · Verlagsmaterial, wird nicht gesendet") if gesperrt else "")).classes("text-caption text-grey-7 q-mt-sm")
+                    box.set_enabled(not gesperrt)
+                    with box:
+                        ui.tooltip(t.text[:600]).classes("whitespace-pre-wrap text-body2")
+                self.vorlagen[t.id] = box
+            if not aufgaben:
+                ui.label(txt("Keine passende Aufgabe gefunden. Unter Sammlung kannst du Arbeitsblätter einlesen.")).classes("text-grey-7")
+        self.auswahl.visible = True
+        await self._berechne(a)
+
+    async def _berechne(self, a: dict) -> None:
+        self.stand += 1
+        stand = self.stand
+        self.vorhaben = None
+        self.los.disable()
+        self.kosten.text = txt("Kosten werden berechnet …")
+        self.anfrage.text = ""
+        if self.zugang is None or self.zugang.anbieter != self.e.anbieter:
+            self.zugang = dienst.zugang(self.e, mit_schluessel=False)
+        try:
+            v = await run.io_bound(erzeugen.plane, self.e, self.zugang, a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"],
+                                   aufgaben=[i for i, b in self.vorlagen.items() if b.value], standards=[i for i, b in self.standards.items() if b.value])
+        except Fehler as x:
+            if stand == self.stand:
+                self.kosten.text = str(x)
+            return
+        if stand == self.stand:
+            self.vorhaben = v
+            self.kosten.text = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id)
+            self.anfrage.text = v.anfrage
+            self.los.enable()
+
+    async def _erzeuge(self) -> None:
+        if self.vorhaben is None:
+            return
+        v, e = self.vorhaben, self.e
+        erg, ordner = await run.io_bound(lambda: dienst.erstelle(e, v, dienst.zugang(e)))
+        text = txt("Fertig, aus dem Speicher ohne neue Kosten.") if erg.aus_speicher else txt("Fertig. Kosten: {kosten}.", kosten=geld(erg.kosten))
+        if erg.fehlend:
+            text += txt(" {fehlend} Aufgaben waren unvollständig und fehlen.", fehlend=erg.fehlend)
+        ui.notify(text, type="positive")
+        self._zeige_verbrauch()
+        self.reiter.value = "Arbeitsblätter"
+        self._oeffne(ordner)
+
+    # --- Arbeitsblätter ---
+
+    def _arbeitsblaetter(self) -> None:
+        self.blattbereich = ui.column().classes("w-full")
+        self._zeige_liste()
+
+    def _zeige_liste(self) -> None:
+        self.ordner = None
+        self.blattbereich.clear()
+        with self.blattbereich:
+            ueberschrift(txt("Arbeitsblätter"))
+            fertige = erzeugen.fertige(self.e.pfad)
+            if not fertige:
+                ui.label(txt("Hier erscheinen deine fertigen Arbeitsblätter.")).classes("text-grey-7")
+            for p in fertige:
+                with ui.card().classes("w-full cursor-pointer q-py-sm").on("click", lambda p=p: self._oeffne(p)):
+                    ui.label(p.name).classes("font-bold")
+
+    def _oeffne(self, ordner: Path) -> None:
+        try:
+            blatt = erzeugen.lies_blatt(ordner / "blatt.json")
+        except Fehler as x:
+            melde_fehler(str(x))
+            return
+        self.ordner, self.blatt = ordner, blatt
+        self.blattbereich.clear()
+        with self.blattbereich:
+            ui.button(txt("Alle Arbeitsblätter"), icon="arrow_back", on_click=self._zeige_liste).props("flat dense no-caps")
+            ueberschrift(blatt.titel)
+            self.warnung = ui.label().classes("text-negative")
+            with ui.row().classes("items-center"):
+                self.ansicht = ui.toggle([*blatt.niveaus], value=blatt.niveaus[0], on_change=self._zeige_vorschau)
+                self.mit_loesung = ui.switch(txt("Lösungen"), on_change=self._zeige_vorschau)
+                ui.button(txt("Ordner mit PDFs öffnen"), icon="folder_open", on_click=lambda: typer.launch(str(ordner))).props("no-caps")
+            with ui.row().classes("w-full no-wrap items-start"):
+                self.bilder = ui.column().classes("w-3/5")
+                with ui.column().classes("w-2/5 gap-2"):
+                    for i, a in enumerate(blatt.aufgaben):
+                        with ui.card().classes("w-full q-py-sm"), ui.row().classes("w-full items-center no-wrap"):
+                            ui.label(txt("Aufgabe {nummer}: {titel}", nummer=i + 1, titel=a.titel)).classes("grow")
+                            ui.button(icon="edit", on_click=lambda i=i: self._bearbeite(i)).props(f'flat dense aria-label="{txt("Aufgabe {nummer} bearbeiten", nummer=i + 1)}"').mark(f"bearbeiten-{i + 1}")
+                            if len(blatt.aufgaben) > 1:
+                                ui.button(icon="delete", on_click=lambda i=i: self._loesche(i)).props(f'flat dense aria-label="{txt("Aufgabe {nummer} löschen", nummer=i + 1)}"').mark(f"loeschen-{i + 1}")
+                    ui.label(txt("Bitte alle Aufgaben und Lösungen vor dem Einsatz prüfen.")).classes("text-caption text-grey-7")
+            # Gehört in den neuen Bereich, denn der bisherige samt gedrücktem Knopf ist gerade verschwunden.
+            ui.timer(0, self._zeige_vorschau, once=True)
+
+    async def _zeige_vorschau(self) -> None:
+        falsch = satz.falsche_ergebnisse(self.blatt)
+        self.warnung.text = txt("Ergebnis stimmt nicht: {stellen}", stellen='; '.join(falsch)) if falsch else ""
+        bereich, wahl = self.bilder, (self.ansicht.value, self.mit_loesung.value)
+        try:
+            seiten = await run.io_bound(satz.seitenbilder, self.blatt, self.e.pfad, self.e.layout, *wahl)
+        except Fehler as x:
+            melde_fehler(str(x))
+            return
+        if bereich is not self.bilder or wahl != (self.ansicht.value, self.mit_loesung.value):
+            return
+        bereich.clear()
+        with bereich:
+            for s in seiten:
+                ui.image("data:image/png;base64," + base64.b64encode(s).decode()).classes("w-full shadow-2").props(f'alt="{txt("Vorschau")}"')
+
+    async def _speichere(self, neu: Blatt) -> bool:
+        ordner = self.ordner
+        try:
+            await run.io_bound(dienst.aendere, self.e, ordner, neu)
+        except (Fehler, OSError) as x:
+            melde_fehler(str(x))
+            return False
+        ui.notify(txt("Gespeichert und PDFs neu gesetzt."), type="positive")
+        self._oeffne(ordner)
+        return True
+
+    async def _loesche(self, i: int) -> None:
+        with ui.dialog() as d, ui.card():
+            ui.label(txt("Aufgabe {nummer} für alle Niveaus löschen?", nummer=i + 1))
+            with ui.row():
+                ui.button(txt("Löschen"), color="negative", on_click=lambda: d.submit(True)).props("no-caps")
+                ui.button(txt("Behalten"), on_click=lambda: d.submit(False)).props("flat no-caps")
+        if await d:
+            neu = self.blatt.model_copy(deep=True)
+            del neu.aufgaben[i]
+            await self._speichere(neu)
+
+    def _bearbeite(self, i: int) -> None:
+        a: Aufgabe = self.blatt.aufgaben[i].model_copy(deep=True)
+        with ui.dialog().props("persistent") as d, ui.card().classes("w-full").style("max-width: 850px"):
+            ui.label(txt("Aufgabe {nummer} bearbeiten", nummer=i + 1)).classes("text-lg font-bold")
+            ui.label(txt(r"Formeln stehen zwischen Dollarzeichen, z. B. $\frac{1}{2}$. Drei Unterstriche ergeben ein Kästchen.")).classes("text-caption text-grey-7")
+            ui.input(txt("Titel")).bind_value(a, "titel").classes("w-full")
+            ui.textarea(txt("Arbeitsanweisung für alle Niveaus")).bind_value(a, "auftrag").props("autogrow").classes("w-full")
+            zeilen = ui.number(txt("Schreiblinien je Teilaufgabe"), value=a.zeilen, min=0, max=20, precision=0).classes("w-52")
+            with ui.tabs() as tabs:
+                for n in self.blatt.niveaus:
+                    ui.tab(n, label=txt("Niveau {n}", n=n)).props("no-caps")
+            with ui.tab_panels(tabs, value=self.ansicht.value, animated=False).classes("w-full"):
+                for n in self.blatt.niveaus:
+                    with ui.tab_panel(n):
+                        self._niveau_felder(a, n)
+            with ui.row():
+                async def fertig() -> None:
+                    try:
+                        geprueft = Aufgabe.model_validate({**a.model_dump(), "titel": a.titel.strip(), "zeilen": int(zeilen.value or 0)})
+                    except ValueError:
+                        ui.notify(txt("Titel, Fragen und Lösungen dürfen nicht leer sein."), type="negative")
+                        return
+                    neu = self.blatt.model_copy(deep=True)
+                    neu.aufgaben[i] = geprueft
+                    d.close()
+                    if not await self._speichere(neu):
+                        d.open()
+
+                ui.button(txt("Aufgabe speichern"), on_click=fertig).props("no-caps")
+                ui.button(txt("Abbrechen"), on_click=d.close).props("flat no-caps")
+        d.open()
+
+    def _niveau_felder(self, a: Aufgabe, n: str) -> None:
+        teil = a.niveaus[n]
+        ui.textarea(txt("Zusatz nur für Niveau {n}", n=n)).bind_value(teil, "zusatz").props("autogrow").classes("w-full")
+
+        @ui.refreshable
+        def items() -> None:
+            for k, item in enumerate(teil.items):
+                with ui.row().classes("w-full no-wrap items-start"):
+                    ui.label(f"{chr(97 + k)})").classes("q-mt-md")
+                    ui.textarea(txt("Frage")).bind_value(item, "f").props("autogrow").classes("w-1/2")
+                    ui.textarea(txt("Lösung")).bind_value(item, "l").props("autogrow").classes("w-1/2")
+                    weg = ui.button(icon="delete", on_click=lambda k=k: (teil.items.pop(k), items.refresh())).props(f'flat dense aria-label="{txt("Teilaufgabe {teil} entfernen", teil=chr(97 + k))}"').classes("q-mt-sm")
+                    weg.set_enabled(len(teil.items) > 1)
+            if len(teil.items) < 26:
+                ui.button(txt("Teilaufgabe"), icon="add", on_click=lambda: (teil.items.append(Item.model_construct(f="", l="")), items.refresh())).props("flat no-caps")
+
+        items()
+
+    # --- Sammlung ---
+
+    def _sammlung(self) -> None:
+        ueberschrift(txt("Sammlung"))
+        with ui.card().classes("w-full"):
+            with ui.row().classes("w-full items-center"):
+                self.quelle = ui.input(txt("Ordner oder Datei"), placeholder=txt("z. B. ~/Documents/Mathe")).classes("grow")
+                if app.native.main_window:
+                    ui.button(txt("Ordner wählen"), icon="folder_open", on_click=self._waehle_ordner).props("outline no-caps")
+            with ui.row().classes("w-full items-center"):
+                self.herkunft = ui.select(herkunftsnamen(), value="", label=txt("Herkunft")).classes("w-56")
+                self.quellfach = ui.input(txt("Fach (freiwillig)"), placeholder="M").classes("w-40")
+                self.quellklasse = ui.select(KLASSEN, label=txt("Klasse"), clearable=True).classes("w-28")
+                lesen = ui.button(txt("Einlesen"), on_click=lambda: self.arbeite(lesen, self._lies_ein)).props("no-caps")
+            ui.label(txt("PDF, Word, PowerPoint, Text. Ohne Angabe der Herkunft gilt neues Material als Verlagsmaterial und wird nie an die KI gesendet.")).classes("text-caption text-grey-7")
+            self.lesebericht = ui.label().classes("whitespace-pre-wrap")
+        self.suchfeld = ui.input(txt("Sammlung durchsuchen"), on_change=self._zeige_sammlung).props("debounce=250 clearable").classes("w-full")
+        spalten = [("titel", txt("Aufgabe")), ("datei", txt("Datei")), ("herkunft", txt("Herkunft")), ("fach", txt("Fach")), ("klasse", txt("Klasse"))]
+        self.tabelle = ui.table(columns=[{"name": n, "label": t, "field": n, "align": "left"} for n, t in spalten], rows=[], row_key="id", pagination=25).classes("w-full")
+        self._zeige_sammlung()
+
+    async def _waehle_ordner(self) -> None:
+        import webview
+
+        if ordner := await app.native.main_window.create_file_dialog(webview.FileDialog.FOLDER):
+            self.quelle.value = ordner[0] if isinstance(ordner, (list, tuple)) else ordner
+
+    async def _lies_ein(self) -> None:
+        if not (self.quelle.value or "").strip():
+            raise Fehler(txt("Bitte einen Ordner oder eine Datei angeben."))
+        b = await run.io_bound(erzeugen.sammlung(self.e).einlesen, [Path(self.quelle.value.strip())], self.herkunft.value or None, (self.quellfach.value or "").strip() or None, self.quellklasse.value)
+        self.lesebericht.text = "\n".join([*lesebericht(b), *(f"{p.name}: {t}" for p, t in b.fehler)])
+        self._zeige_sammlung()
+
+    def _zeige_sammlung(self) -> None:
+        s, suche = erzeugen.sammlung(self.e), (self.suchfeld.value or "").strip()
+        treffer = s.suche(suche) if suche else s.alle()
+        namen = herkunftsnamen()
+        self.tabelle.rows = [{"id": t.id, "titel": t.titel, "datei": t.pfad.name, "herkunft": namen[t.herkunft], "fach": t.fach, "klasse": t.klasse} for t in treffer[:500]]
+        self.tabelle.update()
+
+    # --- Einstellungen ---
+
+    def _einstellungen(self) -> None:
+        ueberschrift(txt("Einstellungen"))
+        with ui.card().classes("w-full"):
+            # Zweisprachig, damit man die eigene Sprache in jeder Einstellung wiederfindet.
+            ui.label("Sprache / Language").classes("font-bold")
+            self.sprachwahl = ui.radio(SPRACHEN, value=self.e.sprache, on_change=self._wechsle_sprache).props("inline")
+            ui.label(txt("Gilt nur für die App, nicht für die Arbeitsblätter.")).classes("text-caption text-grey-7")
+        with ui.card().classes("w-full"):
+            ui.label(txt("Bildungsplan laden")).classes("font-bold")
+            with ui.row().classes("items-center"):
+                holen = ui.button(txt("Fächerliste holen"), on_click=lambda: self.arbeite(holen, self._hole_faecher)).props("outline no-caps")
+                self.planwahl = ui.select({}, label=txt("Fach"), with_input=True).classes("w-96")
+                laden = ui.button(txt("Laden"), on_click=lambda: self.arbeite(laden, self._lade_plan)).props("no-caps")
+                laden.bind_enabled_from(self.planwahl, "value", bool)
+            self.planbericht = ui.label(txt("Der Wortlaut kommt von bildungsplaene-bw.de. Das kostet nichts.")).classes("text-caption text-grey-7 whitespace-pre-wrap")
+        with ui.card().classes("w-full"):
+            ui.label(txt("KI-Zugang")).classes("font-bold")
+            anbieter = ui.radio({k: v[0] for k, v in ANBIETER.items()}, value=self.e.anbieter).props("inline")
+            schluessel = ui.input(txt("API-Schlüssel"), password=True, placeholder=txt("wird im Schlüsselbund gespeichert")).classes("w-96")
+            limit = ui.number(txt("Höchstens US-Dollar im Monat"), value=self.e.limit, min=0, max=1000).classes("w-60")
+            self.verbrauch = ui.label().classes("text-caption text-grey-7")
+            layouts = satz.layouts(self.e.pfad)
+            layout = ui.select(layouts, label=txt("Layout der PDFs"), value=self.e.layout if self.e.layout in layouts else satz.EINGEBAUT).classes("w-60")
+
+            def speichern() -> None:
+                if limit.value is None:
+                    melde_fehler(txt("Bitte eine Monatsgrenze angeben."))
+                    return
+                self.e = self.e.model_copy(update={"anbieter": anbieter.value, "limit": float(limit.value), "layout": layout.value})
+                try:
+                    ein.speichere(self.e)
+                    if (schluessel.value or "").strip():
+                        ein.speichere_schluessel(self.e.anbieter, schluessel.value)
+                        schluessel.value = ""
+                except Fehler as x:
+                    melde_fehler(str(x))
+                    return
+                self._veraltet()
+                ui.notify(txt("Gespeichert."), type="positive")
+
+            ui.button(txt("Speichern"), on_click=speichern).props("no-caps")
+        self._zeige_verbrauch()
+
+    def _wechsle_sprache(self) -> None:
+        if self.sprachwahl.value == self.e.sprache:
+            return
+        if self.beschaeftigt:
+            # Das Neuladen würde die Anzeige der laufenden Arbeit abbrechen.
+            self.sprachwahl.value = self.e.sprache
+            ui.notify(txt("Es läuft schon etwas. Bitte kurz warten."))
+            return
+        self.e = self.e.model_copy(update={"sprache": self.sprachwahl.value})
+        ein.speichere(self.e)
+        ui.navigate.reload()
+
+    def _zeige_verbrauch(self) -> None:
+        summe, anfragen = ein.kosten_monat()
+        self.verbrauch.text = txt("Diesen Monat verbraucht: {kosten} in {anfragen} Anfragen", kosten=geld(summe), anfragen=anfragen)
+
+    async def _hole_faecher(self) -> None:
+        liste = await run.io_bound(dienst.faecher)
+        self.eintraege = {f.id: f for f in liste if f.lesbar}
+        self.planwahl.set_options({i: f"{f.fach} ({f.version})" for i, f in self.eintraege.items()})
+        self.planbericht.text = txt("{zahl} Fachpläne verfügbar.", zahl=len(self.eintraege))
+
+    async def _lade_plan(self) -> None:
+        p = await run.io_bound(dienst.lade_plan, self.e, self.eintraege[self.planwahl.value])
+        self._zeige_faecher()
+        self.planbericht.text = "\n".join([txt("{fach} ({version}): {zahl} Standards geladen.", fach=p.fach, version=p.version, zahl=sum(len(b.standards) for b in p.bereiche)), *(f"{m.ort}: {m.text}" for m in p.meldungen)])
+
+
+def ueberschrift(text: str) -> None:
+    ui.label(text).classes("text-2xl font-bold q-mb-sm")
+
+
+def melde_fehler(text: str) -> None:
+    ui.notify(text, type="negative", multi_line=True, timeout=8000, close_button="OK")
