@@ -2,9 +2,9 @@
 
 **Deutsch** · [English](user-guide.md)
 
-Mit „Übungsblatt“ erstellst du neue Arbeitsblätter aus deinen vorhandenen Arbeitsblättern und dem Bildungsplan Baden-Württemberg. Du beschreibst, was entstehen soll, und bekommst je ein PDF für die Niveaus G, M und E und ein PDF mit allen Lösungen.
+Mit „Übungsblatt“ erstellst du neue Arbeitsblätter aus deinen vorhandenen Arbeitsblättern und dem Bildungsplan Baden-Württemberg. Du beschreibst, was entstehen soll, und bekommst je ein PDF für die Niveaus G, M und E und ein PDF mit allen Lösungen. Auf demselben Weg entstehen [Folien](#folien-erstellen) für eine Stunde, als PowerPoint und PDF.
 
-**Inhalt:** [Überblick](#überblick) · [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)
+**Inhalt:** [Überblick](#überblick) · [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Folien erstellen](#folien-erstellen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)
 
 > **Prüfe jedes Blatt vor dem Einsatz.** Die Aufgaben und Lösungen schreibt eine KI, und sie macht Fehler. Die App rechnet nur einfache Rechenaufgaben selbst nach.
 >
@@ -112,7 +112,7 @@ Das Modell arbeitet auf deinem Mac, kostenlos und später auch ohne Internet. Da
 
 ### 1. Beschreiben
 
-Klicke auf **Neues Blatt** und schreibe, was entstehen soll. Ein klares Thema hilft beim Suchen, zum Beispiel „Bruchrechnung, Thema Fußball“. Wähle Fach, Klasse, Zahl der Aufgaben und Niveaus. Klicke dann auf **Passendes suchen**.
+Klicke auf **Neues Blatt**, lass **Arbeitsblatt** gewählt und schreibe, was entstehen soll. Ein klares Thema hilft beim Suchen, zum Beispiel „Bruchrechnung, Thema Fußball“. Wähle Fach, Klasse, Zahl der Aufgaben und Niveaus. Klicke dann auf **Passendes suchen**.
 
 ![Wunsch eingeben](bilder/4-wunsch.png)
 
@@ -160,9 +160,30 @@ Klicke auf **Ordner mit PDFs öffnen**. Dort liegt für jedes gewählte Niveau e
 
 Frühere Blätter findest du in der App links unter **Arbeitsblätter** und im Finder in deinem Benutzerordner unter `Unterricht/material/`.
 
+## Folien erstellen
+
+1. Klicke auf **Neues Blatt** und oben auf **Folien**.
+2. Beschreibe die Stunde, zum Beispiel „Brüche addieren, Einstieg mit Pizza“. Wähle Fach, Klasse, Niveaus und 4 bis 15 Folien. Die Titelfolie und die Lösungsfolien kommen dazu.
+3. Klicke auf **Passendes suchen** und prüfe die Auswahl und den Preis wie beim [Arbeitsblatt](#2-auswahl-prüfen).
+4. Klicke auf **Folien erzeugen**.
+
+Du bekommst einen Einstieg, Erklärungen, Beispiele, Aufgaben für die gewählten Niveaus und eine Zusammenfassung. Die Lösungen stehen immer auf einer eigenen Folie nach den Aufgaben. Ist ein Text zu lang, geht er auf einer weiteren Folie mit demselben Titel weiter.
+
+![Fertige Folien mit Vorschau](bilder/8-folien.png)
+
+- **PowerPoint öffnen** zeigt die Folien in dem Programm, mit dem dein Mac PowerPoint-Dateien öffnet. Dort kannst du alles ändern, auch die Formeln. Die Notizen für dich siehst du in der Referentenansicht.
+- **PDF öffnen** zeigt dieselben Folien zum Vorführen, ohne Notizen.
+- Mit dem Stift änderst du eine Folie in der App. PowerPoint und PDF entstehen dabei neu. Das kostet nichts.
+
+Hast du die PowerPoint-Datei selbst geändert und speicherst danach eine Folie in der App, bleibt deine Datei erhalten. Die App legt daneben eine neue an, zum Beispiel `Folien (2).pptx`. Deine Änderungen aus PowerPoint sind in der neuen Datei nicht enthalten. Entscheide dich deshalb am besten früh für einen der beiden Wege.
+
+Formeln schreibst du wie bei den [Arbeitsblättern](#4-verbessern). Manche Programme zeigen Formeln aus PowerPoint nicht an. Dort steht dann einfacher Text wie 1/2. Bilder kommen auf den Folien nicht vor.
+
+Wie alles, was die KI schreibt, musst du auch die Folien vor dem Einsatz prüfen. Fertige Folien stehen links unter **Arbeitsblätter**.
+
 ## Datenschutz und Urheberrecht
 
-- **An die KI gehen nur:** dein Wunsch, Fach, Klasse, Niveaus, Zahl der Aufgaben, die angekreuzten Standards und Vorlagen und feste Regeln für die KI. Fragt die App wegen fehlender Aufgaben noch einmal nach, sendet sie auch die Titel der schon fertigen Aufgaben. Alles geht an den Dienst, den du gewählt hast.
+- **An die KI gehen nur:** dein Wunsch, Fach, Klasse, Niveaus, Zahl der Aufgaben oder Folien, die angekreuzten Standards und Vorlagen und feste Regeln für die KI. Fragt die App wegen fehlender Aufgaben noch einmal nach, sendet sie auch die Titel der schon fertigen Aufgaben. Bei Folien ist es genauso. Alles geht an den Dienst, den du gewählt hast.
 - **Die Suche nach Bedeutung sendet nichts.** Nur das Sprachmodell wird einmal von huggingface.co geladen.
 - **Schreibe nichts über Schülerinnen und Schüler in den Wunsch.** Sieh vor dem Erzeugen unter **Was wird gesendet?** nach, ob in den Vorlagen Namen stehen. Die App entfernt sie nicht.
 - **Urheberrecht:** Die App prüft nicht, ob du eine Vorlage an eine KI senden darfst. Das entscheidest du, zum Beispiel bei Seiten aus einem Schulbuch. Kreuze nur an, was du senden darfst.
@@ -171,7 +192,7 @@ Frühere Blätter findest du in der App links unter **Arbeitsblätter** und im F
 
 ## Kosten
 
-Bildungsplan, Einlesen, Suchen, Bearbeiten und PDFs kosten nichts. Nur **Arbeitsblatt erzeugen** kostet Geld. Den geschätzten Preis siehst du vorher neben dem Knopf. Der Preis im Bild oben ist nur ein Beispiel. Fehlen in der Antwort Aufgaben, fragt die App höchstens einmal nach. Das kostet zusätzlich, im ungünstigsten Fall noch einmal so viel.
+Bildungsplan, Einlesen, Suchen, Bearbeiten und PDFs kosten nichts. Nur **Arbeitsblatt erzeugen** und **Folien erzeugen** kosten Geld, je eine Anfrage. Den geschätzten Preis siehst du vorher neben dem Knopf. Der Preis im Bild oben ist nur ein Beispiel. Fehlen in der Antwort Aufgaben oder Folien, fragt die App höchstens einmal nach. Das kostet zusätzlich, im ungünstigsten Fall noch einmal so viel.
 
 Könnte eine Anfrage die Monatsgrenze überschreiten, wird sie nicht gesendet. Den Verbrauch siehst du unter **Einstellungen**. Schickst du genau dieselbe Anfrage noch einmal, bekommst du kostenlos eine Kopie des ersten Blatts ohne deine Änderungen. Hatten beim ersten Mal Aufgaben gefehlt, wird neu gesendet. Für neue Aufgaben ändere den Wunsch ein wenig.
 
@@ -205,6 +226,7 @@ uebung plan faecher                         # Kürzel und Fassungen aller Fäche
 uebung plan laden M --fassung V2            # Bildungsplan Mathematik laden
 uebung einlesen ~/Documents/Mathe --fach M --klasse 6
 uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
+uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 ```
 
 | Befehl | Zweck |
@@ -212,10 +234,11 @@ uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 | `uebung neu … --vorschau` | zeigt die Anfrage, sendet nichts |
 | `uebung neu … --frisch` | erzeugt auch bei gleicher Anfrage ein neues Blatt |
 | `uebung neu … --standard "3.1.1 (16)" --aufgabe 12` | bestimmt Standard und Vorlage selbst |
+| `uebung folien … --vorschau` | zeigt die Anfrage für Folien. `--frisch`, `--standard` und `--aufgabe` gehen hier auch. |
 | `uebung sammlung brüche` | sucht Aufgaben und zeigt ihre Nummern |
 | `uebung entfernen ORDNER` | nimmt Dateien aus der Sammlung, löscht sie aber nicht |
 | `uebung plan suchen "Flächeninhalt" --fach M` | sucht Standards |
-| `uebung pdf ORDNER` | erstellt die PDFs eines Blatts neu |
+| `uebung pdf ORDNER` | erstellt die PDFs eines Blatts oder die Dateien der Folien neu |
 | `uebung einstellen --sprache en` | zeigt Meldungen auf Englisch |
 | `uebung einstellen --suche lokal` | schaltet die Suche nach Bedeutung ein, `--suche wort` wieder aus |
 | `uebung modelle` | zeigt KI-Modelle mit Preis |
@@ -257,4 +280,4 @@ uebung pdf ORDNER --layout schule           # probiert es an einem fertigen Blat
 uebung einstellen --layout schule           # gilt ab jetzt immer
 ```
 
-Schrift, Farben, Kopfzeile und Aufteilung stehen in `layout.typ`, geschrieben in der Satzsprache [Typst](https://typst.app/docs). Ein Schullogo legst du in denselben Ordner und fügst es mit `#image("logo.png", width: 2cm)` ein. Im Fenster wählst du das Layout unter **Einstellungen**. Ein neues Layout erscheint dort nach einem Neustart der App. Fertige PDFs ändern sich erst mit `uebung pdf ORDNER`.
+Schrift, Farben, Kopfzeile und Aufteilung stehen in `layout.typ`, geschrieben in der Satzsprache [Typst](https://typst.app/docs). Ein Schullogo legst du in denselben Ordner und fügst es mit `#image("logo.png", width: 2cm)` ein. Im Fenster wählst du das Layout unter **Einstellungen**. Ein neues Layout erscheint dort nach einem Neustart der App. Fertige PDFs ändern sich erst mit `uebung pdf ORDNER`. Für Folien gilt das Layout nicht. Ihr Aussehen änderst du in PowerPoint.

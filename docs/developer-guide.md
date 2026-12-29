@@ -32,7 +32,7 @@ On Linux, start the real app with `uv run uebung start --browser`, unless GTK or
 
 ## Ideas behind the design
 
-1. **One paid call per worksheet.** Everything that can be done locally is: reading files, search, checking results, typesetting. All levels come from one request. A second call happens only for missing tasks, and only once.
+1. **One paid call per worksheet or slide deck.** Everything that can be done locally is: reading files, search, checking results, typesetting. All levels come from one request. A second call happens only for missing tasks, and only once.
 2. **Show before sending.** The teacher first sees the text of the request and its price. The prepared request is an object (`Vorhaben`). Its text is sent unchanged, together with the fixed rules and the JSON schema. A follow-up for missing tasks is sent without asking and is not part of the price shown, but the monthly limit is checked again.
 3. **The model returns data, not a document.** It fills a JSON schema with tasks and solutions. Our layout turns it into a PDF. That keeps answers short, lets teachers edit single tasks and lets schools change the look.
 4. **Do not trust the answer.** Each task is validated, simple arithmetic is recalculated with exact fractions, and unknown formulas are shown as text instead of being guessed. A wrong result is reported in the interface and on the solution sheet, but does not block anything. The teacher decides.
@@ -61,6 +61,8 @@ flowchart TD
     bildungsplan[bildungsplan.py]
     ki[ki.py]
     satz[satz.py]
+    praesentation[praesentation.py]
+    folien[folien.py]
     einstellungen[einstellungen.py]
     auftrag[auftrag.py]
     formeln[formeln.py]
@@ -70,7 +72,7 @@ flowchart TD
   I --> S --> F --> M
 ```
 
-`texte.py` is left out. Modules in one layer may use each other: `dienst.py` uses `erzeugen.py`, and `sammlung.py` uses `einlesen.py`.
+`texte.py` is left out. Modules in one layer may use each other: `dienst.py` uses `erzeugen.py`, `sammlung.py` uses `einlesen.py`, and `satz.py` and `praesentation.py` use `folien.py`.
 
 Layers are open: an interface may call a function module directly for a single step, such as listing layouts. If an action needs several steps, it belongs in `dienst.py`, so that both interfaces do the same thing.
 
@@ -89,8 +91,10 @@ Two rules are tested in `tests/test_aufbau.py`: nothing below the interfaces imp
 | `bedeutung.py` | Search by meaning: download the language model, compute and store vectors |
 | `bildungsplan.py` | Load the curriculum from the ministry's website, choose standards |
 | `auftrag.py` | `uebung.toml`: details for a folder and a list of worksheets |
-| `satz.py`, `layouts/` | Worksheet to PDF or PNG with Typst |
-| `formeln.py` | Word formulas to LaTeX, LaTeX to Typst |
+| `satz.py`, `layouts/` | Worksheet or slide deck to PDF or PNG with Typst |
+| `folien.py` | Spread a slide deck over pages, with solution slides and continuation slides |
+| `praesentation.py` | Slide deck to an editable PowerPoint file |
+| `formeln.py` | Word and PowerPoint formulas to LaTeX, LaTeX to Typst, PowerPoint and plain text |
 | `rechnen.py` | Recalculate simple terms |
 | `einstellungen.py` | Settings, keys, cost log |
 | `modelle.py` | Shared data formats |
@@ -125,18 +129,28 @@ sequenceDiagram
 - **Checking.** `lies_antwort` validates each task alone, so one broken task does not lose the others. Broken tasks are dropped and requested once more. The raw answer is not stored; to debug a bad one, log `a.text` in `erzeuge`.
 - **Typesetting.** A layout is a folder with `layout.typ`. It is copied to a temporary folder together with `daten.json`, and Typst may read only that folder.
 
+### Slides
+
+Slides take the same path. `Art` in `ki.py` bundles what differs: rules, schema, expected length and how the answer is read. `BLATT` and `FOLIEN` are its two values, and `Vorhaben` carries the chosen one.
+
+- **Same pages for both files.** `seiten` in `folien.py` turns a `Foliensatz` into pages. It adds the title and solution slides without the model and splits long content by an estimated height. `praesentation.py` and `layouts/folien/layout.typ` only draw these pages. All measurements are in `folien.py`, so change them there.
+- **Formulas.** `formeln.py` parses LaTeX once and writes Typst, PowerPoint's OMML or plain text from the result. All three therefore know the same commands.
+- **Fallback.** A text box with formulas is stored twice in the PowerPoint file, once with formulas and once with plain text, in `mc:AlternateContent`. `python-pptx` skips such boxes, so `einlesen.py` unwraps them before reading.
+- **Changed files.** `folien.json` holds the checksum of the last PowerPoint file the app wrote. If the file on disk differs, `speichere_folien` writes a new one next to it.
+
 ## Data on disk
 
 | Where | What |
 |---|---|
 | `~/Unterricht/material/<title>/` | `blatt.json` (the source) and the PDFs made from it |
+| the same folder, for slides | `folien.json` (the source), `Folien.pptx` and `Folien.pdf` |
 | `~/Unterricht/bildungsplan/importiert/` | Loaded curricula as JSON |
 | `~/Unterricht/layouts/<name>/` | Custom layouts |
 | Data folder: `einstellungen.json` | Settings |
 | Data folder: `sammlung.sqlite` | Text of the tasks with path, checksum, subject and class |
 | Data folder: `modelle/` | The language model for the search by meaning, about 210 MB |
 | Data folder: `vektoren.sqlite` | One vector for each task and standard, by hash of the text. A cache: it can be deleted and is filled again. |
-| Data folder: `speicher/` | Finished worksheets by hash of provider, model and request text. Incomplete ones are not stored. |
+| Data folder: `speicher/` | Finished worksheets and slide decks by hash of provider, model and request text. Incomplete ones are not stored. |
 | Data folder: `kosten.jsonl` | One line per paid call |
 | Keychain, service `uebungsblatt` | API keys |
 
@@ -180,6 +194,8 @@ The settings window, `uebung einstellen` and `UEBUNGSBLATT_<NAME>_KEY` then work
 
 **Add a field to a worksheet.** Extend `modelle.py` with a default so that old `blatt.json` files still load. If the model should fill it, add it to `schema` and `REGELN`. Pass it on in `daten` in `satz.py` and use it in `layout.typ`. Custom layouts are copies and need the change too. The cache does not notice changes to `schema` or `REGELN`, so test with `uebung neu … --frisch` or delete `speicher/`.
 
+**Change the slides.** The request is in `REGELN_FOLIEN` and `schema_folien` in `ki.py`. A new kind of slide needs an entry in `FolienArt`, in the schema and in the rules, and in `seiten` if it is drawn differently. Any change to the look has to be made in both `praesentation.py` and `layouts/folien/layout.typ`.
+
 **Add or change a text on screen.** Wrap it in `txt("…")` from `texte.py`, with values as named arguments: `txt("{zahl} Dateien", zahl=n)`. The German text is the key, so add the same key with the English text to `sprachen/en.json`. A test fails if a translation is missing, unused or has other placeholders. Worksheets, the request to the model, the commands and their `--help` stay German.
 
 **Add a language.** Add it to `SPRACHEN` in `texte.py`, to `sprache` in `einstellungen.py` and `cli.py` and to the page language in `gui.py`, and copy `en.json`. Extend `test_sprache.py` to check the new file.
@@ -197,6 +213,7 @@ New features and changed behaviour are planned with OpenSpec first, fixes are no
 | `test_ablauf.py` | Whole path through the command line |
 | `test_gui.py` | Whole path through the window by simulated clicks |
 | `test_bedeutung.py` | Search by meaning with a simulated language model |
+| `test_folien.py` | Slides: pages, PowerPoint file, PDF, command line |
 | `test_sprache.py` | Complete translations, switching the language |
 | `test_aufbau.py` | Direction of imports, nothing is paid for a missing layout |
 | `fenster.py` | Opens the real window. Run by hand or by CI on macOS |
@@ -222,7 +239,8 @@ Restart the demo and add `en` to the last command for the English pictures.
 - No call with a real key has been made, so quality and true cost are unknown. Tests use a simulated provider. For a first call, set a low limit at the provider and with `uebung einstellen --limit 1`, look at the request with `uebung neu … --vorschau`, then compare the cost shown with the provider's own figures.
 - Reading and search have been tested with small sample files, not with a teacher's real collection.
 - The search by meaning was measured with tasks and requests written for this purpose, on Linux. In that test the best task was right in 78 % of requests, with words alone in 28 %. Speed and memory on a Mac have not been measured.
-- Scans, images and drawings are not read.
+- The PowerPoint file has been opened with LibreOffice only, not with PowerPoint or Keynote. LibreOffice shows the plain text instead of the formulas.
+- Scans, images and drawings are not read, and slides contain none.
 - Curriculum versions that exist only as PDF cannot be loaded. The import depends on the structure of the ministry's website.
 - There is no Mac app bundle and no Canva import.
 
@@ -243,6 +261,7 @@ Restart the demo and add `en` to the last command for the English pictures.
 | einlesen | read in, import |
 | erzeugen | generate |
 | `f`, `l` in `Item` | question (Frage), solution (Lösung) |
+| Folie, Foliensatz | slide, slide deck |
 | Fehler | expected error with a message for the user |
 | `grenze` | limit of output tokens |
 | `naehe` | similarity of meaning, 0 to 1 |

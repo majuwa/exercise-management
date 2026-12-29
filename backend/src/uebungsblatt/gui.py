@@ -9,10 +9,10 @@ import typer
 from nicegui import app, native, run, ui
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bildungsplan, dienst, erzeugen, satz
+from . import bildungsplan, dienst, erzeugen, folien, satz
 from . import einstellungen as ein
-from .ki import ANBIETER, Zugang
-from .modelle import NIVEAUS, Aufgabe, Blatt, Fehler, Item
+from .ki import ANBIETER, BLATT, FOLIEN, Zugang
+from .modelle import NIVEAUS, Aufgabe, Blatt, Fehler, Folie, Foliensatz, Item
 from .sammlung import Treffer
 from .texte import SPRACHEN, geld, lesebericht, setze_sprache, txt
 
@@ -105,11 +105,12 @@ class Oberflaeche:
     # --- Neues Blatt ---
 
     def _neues_blatt(self) -> None:
-        ueberschrift(txt("Neues Arbeitsblatt"))
+        self.neutitel = ui.label(txt("Neues Arbeitsblatt")).classes("text-2xl font-bold q-mb-sm")
         self.willkommen = ui.card().classes("w-full bg-amber-1")
         with self.willkommen:
             ui.label(txt("Lade zuerst unter Einstellungen einen Bildungsplan und trage deinen API-Schlüssel ein. Unter Sammlung liest du deine Arbeitsblätter ein."))
         with ui.card().classes("w-full"):
+            self.art = ui.toggle({BLATT.name: txt("Arbeitsblatt"), FOLIEN.name: txt("Folien")}, value=BLATT.name, on_change=self._wechsle_art).props("no-caps")
             self.wunsch = ui.input(txt("Was soll entstehen?"), placeholder=txt("z. B. Bruchrechnung, Thema Fußball"), on_change=self._veraltet).classes("w-full text-lg").props("maxlength=1000")
             ui.label(txt("Bitte keine Namen oder andere Angaben über Schülerinnen und Schüler eintragen.")).classes("text-caption text-grey-7")
             with ui.row().classes("w-full items-center"):
@@ -117,6 +118,8 @@ class Oberflaeche:
                 self.klasse = ui.select(KLASSEN, label=txt("Klasse"), clearable=True, on_change=self._veraltet).classes("w-28")
                 self.anzahl = ui.number(txt("Aufgaben"), value=4, min=1, max=10, precision=0, on_change=self._veraltet).classes("w-28")
                 self.niveaus = {n: ui.checkbox(name, value=True, on_change=self._veraltet) for n, name in niveaunamen().items()}
+            self.anzahlhinweis = ui.label(txt("Titel- und Lösungsfolien kommen dazu.")).classes("text-caption text-grey-7")
+            self.anzahlhinweis.visible = False
             suchen = ui.button(txt("Passendes suchen"), icon="search", on_click=lambda: self.arbeite(suchen, self._suche)).props("no-caps")
             self.wunsch.on("keydown.enter", lambda: self.arbeite(suchen, self._suche))
         with ui.card().classes("w-full") as self.auswahl:
@@ -133,6 +136,16 @@ class Oberflaeche:
         self.auswahl.visible = False
         self._zeige_faecher()
 
+    def _wechsle_art(self) -> None:
+        self._veraltet()
+        neu = self.art.value == FOLIEN.name
+        self.neutitel.text = txt("Neue Folien") if neu else txt("Neues Arbeitsblatt")
+        self.anzahl.props(f'label="{txt("Folien") if neu else txt("Aufgaben")}"')
+        self.anzahl.min, self.anzahl.max = (4, 15) if neu else (1, 10)
+        self.anzahl.value = 8 if neu else 4
+        self.anzahlhinweis.visible = neu
+        self.los.text = txt("Folien erzeugen") if neu else txt("Arbeitsblatt erzeugen")
+
     def _zeige_faecher(self) -> None:
         plaene = bildungsplan.lade(self.e.pfad)
         optionen = {p.id: f"{p.fach} ({p.version})" for p in plaene}
@@ -147,9 +160,12 @@ class Oberflaeche:
             raise Fehler(txt("Bitte ein Fach wählen. Bildungspläne lädst du unter Einstellungen."))
         if not niveaus:
             raise Fehler(txt("Bitte mindestens ein Niveau wählen."))
-        if not self.anzahl.value or not 1 <= self.anzahl.value <= 10:
+        art = FOLIEN if self.art.value == FOLIEN.name else BLATT
+        if art is FOLIEN and not 4 <= (self.anzahl.value or 0) <= 15:
+            raise Fehler(txt("Bitte 4 bis 15 Folien wählen."))
+        if art is BLATT and not 1 <= (self.anzahl.value or 0) <= 10:
             raise Fehler(txt("Bitte 1 bis 10 Aufgaben wählen."))
-        return {"wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value)}
+        return {"art": art, "wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value)}
 
     def _veraltet(self) -> None:
         """Nach jeder Änderung wird neu gesucht, damit nie etwas anderes gesendet wird als angezeigt."""
@@ -196,7 +212,7 @@ class Oberflaeche:
         if self.zugang is None or self.zugang.anbieter != self.e.anbieter:
             self.zugang = dienst.zugang(self.e, mit_schluessel=False)
         try:
-            v = await run.io_bound(erzeugen.plane, self.e, self.zugang, a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"],
+            v = await run.io_bound(erzeugen.plane, self.e, self.zugang, a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"], art=a["art"],
                                    aufgaben=[i for i, b in self.vorlagen.items() if b.value], standards=[i for i, b in self.standards.items() if b.value])
         except Fehler as x:
             if stand == self.stand:
@@ -215,7 +231,7 @@ class Oberflaeche:
         erg, ordner = await run.io_bound(lambda: dienst.erstelle(e, v, dienst.zugang(e)))
         text = txt("Fertig, aus dem Speicher ohne neue Kosten.") if erg.aus_speicher else txt("Fertig. Kosten: {kosten}.", kosten=geld(erg.kosten))
         if erg.fehlend:
-            text += txt(" {fehlend} Aufgaben waren unvollständig und fehlen.", fehlend=erg.fehlend)
+            text += txt(" {fehlend} Folien waren unvollständig und fehlen.", fehlend=erg.fehlend) if v.art is FOLIEN else txt(" {fehlend} Aufgaben waren unvollständig und fehlen.", fehlend=erg.fehlend)
         ui.notify(text, type="positive")
         self._zeige_verbrauch()
         self.reiter.value = "Arbeitsblätter"
@@ -234,14 +250,20 @@ class Oberflaeche:
             ueberschrift(txt("Arbeitsblätter"))
             fertige = erzeugen.fertige(self.e.pfad)
             if not fertige:
-                ui.label(txt("Hier erscheinen deine fertigen Arbeitsblätter.")).classes("text-grey-7")
+                ui.label(txt("Hier erscheinen deine fertigen Arbeitsblätter und Folien.")).classes("text-grey-7")
             for p in fertige:
-                with ui.card().classes("w-full cursor-pointer q-py-sm").on("click", lambda p=p: self._oeffne(p)):
-                    ui.label(p.name).classes("font-bold")
+                with ui.card().classes("w-full cursor-pointer q-py-sm").on("click", lambda p=p: self._oeffne(p)), ui.row().classes("w-full items-center no-wrap"):
+                    ist_satz = (p / erzeugen.FOLIENDATEI).exists()
+                    ui.icon("slideshow" if ist_satz else "description").classes("text-grey-7 text-lg")
+                    ui.label(p.name).classes("font-bold grow")
+                    ui.label(txt("Folien") if ist_satz else txt("Arbeitsblatt")).classes("text-caption text-grey-7")
 
     def _oeffne(self, ordner: Path) -> None:
+        if (ordner / erzeugen.FOLIENDATEI).exists():
+            self._oeffne_folien(ordner)
+            return
         try:
-            blatt = erzeugen.lies_blatt(ordner / "blatt.json")
+            blatt = erzeugen.lies_blatt(ordner / erzeugen.BLATTDATEI)
         except Fehler as x:
             melde_fehler(str(x))
             return
@@ -296,12 +318,7 @@ class Oberflaeche:
         return True
 
     async def _loesche(self, i: int) -> None:
-        with ui.dialog() as d, ui.card():
-            ui.label(txt("Aufgabe {nummer} für alle Niveaus löschen?", nummer=i + 1))
-            with ui.row():
-                ui.button(txt("Löschen"), color="negative", on_click=lambda: d.submit(True)).props("no-caps")
-                ui.button(txt("Behalten"), on_click=lambda: d.submit(False)).props("flat no-caps")
-        if await d:
+        if await frage_loeschen(txt("Aufgabe {nummer} für alle Niveaus löschen?", nummer=i + 1)):
             neu = self.blatt.model_copy(deep=True)
             del neu.aufgaben[i]
             await self._speichere(neu)
@@ -341,20 +358,120 @@ class Oberflaeche:
     def _niveau_felder(self, a: Aufgabe, n: str) -> None:
         teil = a.niveaus[n]
         ui.textarea(txt("Zusatz nur für Niveau {n}", n=n)).bind_value(teil, "zusatz").props("autogrow").classes("w-full")
+        self._item_felder(teil.items)
 
+    def _item_felder(self, liste: list[Item]) -> None:
         @ui.refreshable
         def items() -> None:
-            for k, item in enumerate(teil.items):
+            for k, item in enumerate(liste):
                 with ui.row().classes("w-full no-wrap items-start"):
                     ui.label(f"{chr(97 + k)})").classes("q-mt-md")
                     ui.textarea(txt("Frage")).bind_value(item, "f").props("autogrow").classes("w-1/2")
                     ui.textarea(txt("Lösung")).bind_value(item, "l").props("autogrow").classes("w-1/2")
-                    weg = ui.button(icon="delete", on_click=lambda k=k: (teil.items.pop(k), items.refresh())).props(f'flat dense aria-label="{txt("Teilaufgabe {teil} entfernen", teil=chr(97 + k))}"').classes("q-mt-sm")
-                    weg.set_enabled(len(teil.items) > 1)
-            if len(teil.items) < 26:
-                ui.button(txt("Teilaufgabe"), icon="add", on_click=lambda: (teil.items.append(Item.model_construct(f="", l="")), items.refresh())).props("flat no-caps")
+                    weg = ui.button(icon="delete", on_click=lambda k=k: (liste.pop(k), items.refresh())).props(f'flat dense aria-label="{txt("Teilaufgabe {teil} entfernen", teil=chr(97 + k))}"').classes("q-mt-sm")
+                    weg.set_enabled(len(liste) > 1)
+            if len(liste) < 26:
+                ui.button(txt("Teilaufgabe"), icon="add", on_click=lambda: (liste.append(Item.model_construct(f="", l="")), items.refresh())).props("flat no-caps")
 
         items()
+
+    # --- Folien ---
+
+    def _oeffne_folien(self, ordner: Path) -> None:
+        try:
+            satz_ = erzeugen.lies_folien(ordner / erzeugen.FOLIENDATEI)
+        except Fehler as x:
+            melde_fehler(str(x))
+            return
+        self.ordner = ordner
+        self.blattbereich.clear()
+        with self.blattbereich:
+            ui.button(txt("Alle Arbeitsblätter"), icon="arrow_back", on_click=self._zeige_liste).props("flat dense no-caps")
+            ueberschrift(satz_.titel)
+            if falsch := folien.falsche_ergebnisse(satz_):
+                ui.label(txt("Ergebnis stimmt nicht: {stellen}", stellen="; ".join(falsch))).classes("text-negative")
+            with ui.row().classes("items-center"):
+                ui.button(txt("PowerPoint öffnen"), icon="slideshow", on_click=lambda: typer.launch(str(ordner / satz_.pptx))).props("no-caps")
+                ui.button(txt("PDF öffnen"), icon="picture_as_pdf", on_click=lambda: typer.launch(str(ordner / "Folien.pdf"))).props("outline no-caps")
+                ui.button(txt("Ordner öffnen"), icon="folder_open", on_click=lambda: typer.launch(str(ordner))).props("outline no-caps")
+            with ui.row().classes("w-full no-wrap items-start"):
+                bilder = ui.column().classes("w-3/5")
+                with ui.column().classes("w-2/5 gap-2"):
+                    for i, (nr, f) in enumerate(zip(folien.nummern(satz_), satz_.folien, strict=True)):
+                        with ui.card().classes("w-full q-py-sm"), ui.row().classes("w-full items-center no-wrap"):
+                            ui.label(txt("Folie {nummer}: {titel}", nummer=nr, titel=f.titel)).classes("grow")
+                            ui.button(icon="edit", on_click=lambda i=i, nr=nr: self._bearbeite_folie(satz_, i, nr)).props(f'flat dense aria-label="{txt("Folie {nummer} bearbeiten", nummer=nr)}"').mark(f"folie-bearbeiten-{nr}")
+                            if len(satz_.folien) > 1:
+                                ui.button(icon="delete", on_click=lambda i=i, nr=nr: self._loesche_folie(satz_, i, nr)).props(f'flat dense aria-label="{txt("Folie {nummer} löschen", nummer=nr)}"').mark(f"folie-loeschen-{nr}")
+                    ui.label(txt("Bitte alle Folien vor dem Einsatz prüfen. Titel- und Lösungsfolien entstehen von selbst.")).classes("text-caption text-grey-7")
+
+            async def vorschau() -> None:
+                try:
+                    seiten = await run.io_bound(satz.folienbilder, satz_)
+                except Fehler as x:
+                    melde_fehler(str(x))
+                    return
+                if self.ordner != ordner or bilder.is_deleted:
+                    return
+                with bilder:
+                    for nr, s in enumerate(seiten, 1):
+                        ui.image("data:image/png;base64," + base64.b64encode(s).decode()).classes("w-full shadow-2").props(f'alt="{txt("Folie {nummer}", nummer=nr)}"')
+
+            ui.timer(0, vorschau, once=True)
+
+    async def _speichere_folien(self, neu: Foliensatz) -> bool:
+        ordner = self.ordner
+        try:
+            datei = await run.io_bound(dienst.speichere_folien, ordner, neu)
+        except (Fehler, OSError) as x:
+            melde_fehler(str(x))
+            return False
+        if datei.name == neu.pptx:
+            ui.notify(txt("Gespeichert. PowerPoint und PDF sind neu."), type="positive")
+        else:
+            ui.notify(txt("„{alt}“ wurde außerhalb der App geändert und bleibt, wie sie ist. Die neue Fassung heißt „{neu}“.", alt=neu.pptx, neu=datei.name), type="warning", multi_line=True, timeout=0, close_button="OK")
+        self._oeffne_folien(ordner)
+        return True
+
+    async def _loesche_folie(self, s: Foliensatz, i: int, nr: int) -> None:
+        if await frage_loeschen(txt("Folie {nummer} löschen?", nummer=nr)):
+            neu = s.model_copy(deep=True)
+            del neu.folien[i]
+            await self._speichere_folien(neu)
+
+    def _bearbeite_folie(self, s: Foliensatz, i: int, nr: int) -> None:
+        f: Folie = s.folien[i].model_copy(deep=True)
+        mit_aufgaben = f.art == "aufgaben"
+        with ui.dialog().props("persistent") as d, ui.card().classes("w-full").style("max-width: 850px"):
+            ui.label(txt("Folie {nummer} bearbeiten", nummer=nr)).classes("text-lg font-bold")
+            ui.label(txt(r"Formeln stehen zwischen Dollarzeichen, z. B. $\frac{1}{2}$.")).classes("text-caption text-grey-7")
+            ui.input(txt("Titel")).bind_value(f, "titel").classes("w-full")
+            punkte = ui.textarea(txt("Arbeitsanweisung für alle Niveaus") if mit_aufgaben else txt("Text, ein Punkt je Zeile"), value="\n".join(f.punkte)).props("autogrow").classes("w-full")
+            if mit_aufgaben:
+                with ui.tabs() as tabs:
+                    for n in f.aufgaben:
+                        ui.tab(n, label=txt("Niveau {n}", n=n)).props("no-caps")
+                with ui.tab_panels(tabs, value=next(iter(f.aufgaben)), animated=False).classes("w-full"):
+                    for n, liste in f.aufgaben.items():
+                        with ui.tab_panel(n):
+                            self._item_felder(liste)
+            ui.textarea(txt("Notiz für dich, nicht auf der Folie")).bind_value(f, "notiz").props("autogrow").classes("w-full")
+            with ui.row():
+                async def fertig() -> None:
+                    try:
+                        geprueft = Folie.model_validate({**f.model_dump(), "titel": f.titel.strip(), "punkte": (punkte.value or "").split("\n")})
+                    except ValueError:
+                        ui.notify(txt("Titel, Text, Fragen und Lösungen dürfen nicht leer sein."), type="negative")
+                        return
+                    neu = s.model_copy(deep=True)
+                    neu.folien[i] = geprueft
+                    d.close()
+                    if not await self._speichere_folien(neu):
+                        d.open()
+
+                ui.button(txt("Folie speichern"), on_click=fertig).props("no-caps")
+                ui.button(txt("Abbrechen"), on_click=d.close).props("flat no-caps")
+        d.open()
 
     # --- Sammlung ---
 
@@ -496,6 +613,15 @@ class Oberflaeche:
 
 def ueberschrift(text: str) -> None:
     ui.label(text).classes("text-2xl font-bold q-mb-sm")
+
+
+async def frage_loeschen(frage: str) -> bool:
+    with ui.dialog() as d, ui.card():
+        ui.label(frage)
+        with ui.row():
+            ui.button(txt("Löschen"), color="negative", on_click=lambda: d.submit(True)).props("no-caps")
+            ui.button(txt("Behalten"), on_click=lambda: d.submit(False)).props("flat no-caps")
+    return bool(await d)
 
 
 def melde_fehler(text: str) -> None:

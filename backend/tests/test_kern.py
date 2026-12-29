@@ -5,8 +5,8 @@ import typst
 from conftest import FIXTURES
 
 from uebungsblatt import bildungsplan as bp
-from uebungsblatt.formeln import latex_nach_typst
-from uebungsblatt.ki import Zugang
+from uebungsblatt.formeln import latex_nach_omml, latex_nach_text, latex_nach_typst, omml_nach_latex
+from uebungsblatt.ki import BLATT, Zugang
 from uebungsblatt.modelle import Fehler
 from uebungsblatt.rechnen import nachrechnen
 from uebungsblatt.suche import rangfolge
@@ -90,14 +90,27 @@ def test_formeln_lassen_sich_setzen(tex):
     assert typst.compile(f'#let s = {_typst_str(latex_nach_typst(tex))}\n#eval(s, mode: "math")'.encode()).startswith(b"%PDF")
 
 
+@pytest.mark.parametrize("tex", [
+    r"1\frac{1}{2}+\frac{2{,}5}{4}=", r"\sqrt[3]{27}", r"\sqrt{16}", r"{\left(\frac{1}{2}\right)}^{2}", r"\overline{AB}", r"\vec{a}", r"{x}_{1}^{2}", r"3\cdot 4\le x"])
+def test_formeln_fuer_powerpoint_hin_und_zurueck(tex):
+    assert omml_nach_latex(latex_nach_omml(tex)) == tex
+
+
+@pytest.mark.parametrize(("tex", "text"), [
+    (r"1\frac{1}{2}+\frac{x+1}{3}", "1 1/2 + (x + 1)/3"), (r"\left(\frac12\right)^2", "(1/2)²"), (r"\sqrt{16}=4", "√16 = 4"), (r"x_1^{n+1}", "x_1^(n + 1)"), (r"45^\circ", "45°")])
+def test_formeln_als_text(tex, text):
+    assert latex_nach_text(tex) == text
+
+
 def _typst_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 @pytest.mark.parametrize("tex", [r"\input{x}", "#read(1)", r"\frac{1", r"\begin{matrix}1\end{matrix}", '"'])
 def test_unbekannte_formeln_werden_abgelehnt(tex):
-    with pytest.raises((ValueError, IndexError)):
-        latex_nach_typst(tex)
+    for wandle in (latex_nach_typst, latex_nach_omml, latex_nach_text):
+        with pytest.raises((ValueError, IndexError)):
+            wandle(tex)
 
 
 @pytest.mark.parametrize(("f", "l", "erg"), [
@@ -119,6 +132,6 @@ def test_openrouter_ohne_datensammler():
         return httpx.Response(200, json={"choices": [{"message": {"content": "x"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "cost": 0.0007}})
 
     from uebungsblatt.ki import Modell
-    a = Zugang("openrouter", "k", transport=httpx.MockTransport(antwort)).frage(Modell("m", 1, 1, "low"), "x", {}, 10)
+    a = Zugang("openrouter", "k", transport=httpx.MockTransport(antwort)).frage(Modell("m", 1, 1, "low"), "x", BLATT, ["G"], 10)
     assert gesehen["provider"] == {"data_collection": "deny", "require_parameters": True}
     assert (a.kosten, a.geschaetzt) == (0.0007, False)

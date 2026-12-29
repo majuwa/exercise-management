@@ -7,7 +7,7 @@ Create slides for one lesson from a teacher's request, their own worksheets and 
 ## ADDED Requirements
 
 ### Requirement: Create slides from a request
-The system SHALL create a slide deck from the same inputs as a worksheet: request, subject, class, levels, standards and templates. The teacher SHALL be able to choose 4 to 15 slides, not counting solution slides and continuation slides.
+The system SHALL create a slide deck from the same inputs as a worksheet: request, subject, class, levels, standards and templates. The teacher SHALL be able to choose 4 to 15 slides, not counting the title slide, solution slides and continuation slides.
 
 #### Scenario: Deck for a lesson
 - **WHEN** the teacher chooses slides, asks for "Brüche addieren" with levels G, M and E and confirms

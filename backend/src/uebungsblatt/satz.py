@@ -1,4 +1,4 @@
-"""Setzt Arbeitsblätter mit Typst als PDF. Das Aussehen steht vollständig in der Layoutvorlage."""
+"""Setzt Arbeitsblätter und Folien mit Typst als PDF. Das Aussehen steht vollständig in der Layoutvorlage."""
 
 import json
 import re
@@ -9,8 +9,9 @@ from pathlib import Path
 
 import typst
 
+from . import folien
 from .formeln import latex_nach_typst
-from .modelle import Blatt, Fehler, Niveau
+from .modelle import Blatt, Fehler, Foliensatz, Niveau
 from .rechnen import nachrechnen
 from .texte import txt
 
@@ -18,22 +19,26 @@ EINGEBAUT = "standard"
 HAUPTDATEI = "layout.typ"
 
 
-def _stuecke(text: str) -> list[dict[str, str]]:
-    """Zerlegt Text in wörtlichen Text, Formeln und Lücken. Text wird nie als Typst-Code ausgeführt."""
+def zerlege_text(text: str, luecken: bool = False) -> list[dict[str, str]]:
+    """Zerlegt Text in wörtlichen Text, Formeln und, wenn gewünscht, Lücken. Text wird nie als Typst-Code ausgeführt."""
     aus = []
-    for teil in re.split(r"(\$[^$\n]+\$|_{3,})", text):
+    for teil in re.split(r"(\$[^$\n]+\$|_{3,})" if luecken else r"(\$[^$\n]+\$)", text):
         if not teil:
             continue
-        if teil.startswith("___"):
+        if luecken and teil.startswith("___"):
             aus.append({"art": "luecke"})
         elif len(teil) > 2 and teil[0] == teil[-1] == "$" and not teil[1].isspace() and not teil[-2].isspace():
             try:
-                aus.append({"art": "formel", "wert": latex_nach_typst(teil[1:-1])})
+                aus.append({"art": "formel", "wert": latex_nach_typst(teil[1:-1]), "latex": teil[1:-1]})
             except (ValueError, IndexError):
                 aus.append({"art": "text", "wert": teil})
         else:
             aus.append({"art": "text", "wert": teil})
     return aus
+
+
+def _stuecke(text: str) -> list[dict[str, str]]:
+    return zerlege_text(text, luecken=True)
 
 
 def daten(b: Blatt, niveaus: list[Niveau], loesungen: bool) -> dict:
@@ -85,17 +90,47 @@ def _uebersetze(b: Blatt, unterricht: Path, layout: str, auftraege: list[tuple[l
     if layout not in layouts(unterricht):
         raise Fehler(txt("Das Layout „{layout}“ gibt es nicht. Vorhanden: {vorhanden}", layout=layout, vorhanden=', '.join(layouts(unterricht))))
     quelle = files("uebungsblatt") / "layouts" / EINGEBAUT if layout == EINGEBAUT else layoutordner(unterricht) / layout
+    with as_file(quelle) as q:
+        return _typst([q], layout, [daten(b, niveaus, loesungen) for niveaus, loesungen in auftraege], **optionen)
+
+
+def _typst(ordner: list[Path], name: str, auftraege: list[dict], **optionen) -> list:
+    """Setzt jeden Auftrag in einem Wegwerfordner mit den Dateien aus allen Ordnern; spätere ersetzen frühere."""
     aus = []
-    with as_file(quelle) as q, tempfile.TemporaryDirectory(prefix="uebungsblatt-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="uebungsblatt-") as tmp:
         wurzel = Path(tmp) / "satz"
-        shutil.copytree(q, wurzel)
-        for niveaus, loesungen in auftraege:
-            (wurzel / "daten.json").write_text(json.dumps(daten(b, niveaus, loesungen), ensure_ascii=False), "utf-8")
+        for o in ordner:
+            shutil.copytree(o, wurzel, dirs_exist_ok=True)
+        for a in auftraege:
+            (wurzel / "daten.json").write_text(json.dumps(a, ensure_ascii=False), "utf-8")
             try:
                 aus.append(typst.compile(wurzel / HAUPTDATEI, root=wurzel, **optionen))
             except typst.TypstError as e:
-                raise Fehler(txt("Das Layout „{layout}“ enthält einen Fehler: {e}", layout=layout, e=e)) from e
+                raise Fehler(txt("Das Layout „{layout}“ enthält einen Fehler: {e}", layout=name, e=e)) from e
     return aus
+
+
+def _setze_folien(s: Foliensatz, **optionen):
+    alle = folien.seiten(s)
+    auftrag = {
+        "titel": s.titel,
+        "masse": {"breite": folien.BREITE, "hoehe": folien.HOEHE, "rand": folien.RAND, "oben": folien.OBEN, "innen": folien.INNEN, "abstand": folien.ABSTAND,
+                  "anweisung": folien.ANWEISUNG, "schrift": folien.SCHRIFT, "klein": folien.SCHRIFT_KLEIN},
+        "seiten": [{"titel": zerlege_text(p.titel), "untertitel": p.untertitel, "zeilen": [zerlege_text(z) for z in p.zeilen], "spaltenbreite": folien.spaltenbreite(len(p.spalten) or 1),
+                    "spalten": [{"niveau": sp.niveau, "zeilen": [zerlege_text(z) for z in sp.zeilen]} for sp in p.spalten]} for p in alle],
+    }
+    with as_file(files("uebungsblatt") / "layouts") as q:
+        return _typst([q / EINGEBAUT, q / "folien"], "folien", [auftrag], **optionen)[0]
+
+
+def folien_pdf(s: Foliensatz) -> bytes:
+    return _setze_folien(s)
+
+
+def folienbilder(s: Foliensatz) -> list[bytes]:
+    """Alle Seiten als PNG, für die Vorschau."""
+    # Mindestens zwei Seiten hat jeder Foliensatz, denn die Titelseite kommt immer dazu.
+    return _setze_folien(s, format="png", ppi=72)
 
 
 def seitenbilder(b: Blatt, unterricht: Path, layout: str, niveau: Niveau, loesungen: bool) -> list[bytes]:

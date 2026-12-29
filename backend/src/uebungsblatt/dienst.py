@@ -1,12 +1,13 @@
 """Abläufe aus mehreren Schritten, die Fenster und Kommandozeile gemeinsam nutzen. Ohne Ein- und Ausgabe."""
 
+import hashlib
 from pathlib import Path
 
-from . import bildungsplan, erzeugen, satz
+from . import bildungsplan, erzeugen, praesentation, satz
 from . import einstellungen as ein
 from .bedeutung import Fortschritt, still
-from .ki import Zugang
-from .modelle import Bildungsplan, Blatt, Fehler
+from .ki import BLATT, Zugang
+from .modelle import Bildungsplan, Blatt, Fehler, Foliensatz
 from .sammlung import Bericht
 from .texte import txt
 
@@ -23,21 +24,41 @@ def pruefe_layout(e: ein.Einstellungen, layout: str) -> None:
 
 
 def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False) -> tuple[erzeugen.Ergebnis, Path]:
-    """Erzeugt das Blatt, legt es ab und setzt die PDFs."""
+    """Erzeugt Arbeitsblatt oder Folien, legt sie ab und schreibt die fertigen Dateien."""
     layout = layout or e.layout
-    # Vor dem Senden prüfen, damit ein fehlendes Layout kein Geld kostet.
-    pruefe_layout(e, layout)
+    # Vor dem Senden prüfen, damit ein fehlendes Layout kein Geld kostet. Folien benutzen keines.
+    if v.art is BLATT:
+        pruefe_layout(e, layout)
     erg = erzeugen.erzeuge(v, z, e.limit, frisch)
-    ordner = erzeugen.lege_ab(erg.blatt, e.pfad)
-    satz.setze(erg.blatt, ordner, e.pfad, layout)
+    ordner = erzeugen.lege_ab(erg.werk, e.pfad)
+    if isinstance(erg.werk, Foliensatz):
+        speichere_folien(ordner, erg.werk)
+    else:
+        satz.setze(erg.werk, ordner, e.pfad, layout)
     return erg, ordner
+
+
+def speichere_folien(ordner: Path, s: Foliensatz) -> Path:
+    """Schreibt PowerPoint, PDF und Quelle. Eine in PowerPoint geänderte Datei bleibt erhalten, dann entsteht eine neue daneben."""
+    # Erst alles berechnen, dann schreiben: Bei einem Fehler bleibt der alte Stand erhalten.
+    pptx, pdf = praesentation.schreibe(s), satz.folien_pdf(s)
+    ziel = ordner / Path(s.pptx).name
+    if ziel.exists() and hashlib.sha256(ziel.read_bytes()).hexdigest() != s.pptx_summe:
+        nr = 2
+        while (ziel := ordner / f"Folien ({nr}).pptx").exists():
+            nr += 1
+    ziel.write_bytes(pptx)
+    (ordner / "Folien.pdf").write_bytes(pdf)
+    neu = s.model_copy(update={"pptx": ziel.name, "pptx_summe": hashlib.sha256(pptx).hexdigest()})
+    ein.schreibe_json(ordner / erzeugen.FOLIENDATEI, neu.model_dump())
+    return ziel
 
 
 def aendere(e: ein.Einstellungen, ordner: Path, blatt: Blatt) -> None:
     """Speichert ein geändertes Blatt samt neuen PDFs."""
     # Erst setzen, dann speichern: Bei einem Fehler bleibt der alte Stand vollständig erhalten.
     satz.setze(blatt, ordner, e.pfad, e.layout)
-    ein.schreibe_json(ordner / "blatt.json", blatt.model_dump())
+    ein.schreibe_json(ordner / erzeugen.BLATTDATEI, blatt.model_dump())
 
 
 def faecher() -> list[bildungsplan.FachEintrag]:
