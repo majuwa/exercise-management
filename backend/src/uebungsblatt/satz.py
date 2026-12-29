@@ -1,4 +1,4 @@
-"""Setzt Arbeitsblätter und Folien mit Typst als PDF. Das Aussehen steht vollständig in der Layoutvorlage."""
+"""Setzt Arbeitsblätter, Klassenarbeiten und Folien mit Typst als PDF. Das Aussehen steht vollständig in der Layoutvorlage."""
 
 import json
 import re
@@ -10,6 +10,7 @@ from pathlib import Path
 import typst
 
 from . import folien
+from .arbeit import notengrenzen, punkte, punkte_aufgabe
 from .formeln import latex_nach_typst
 from .modelle import Blatt, Fehler, Foliensatz, Niveau
 from .rechnen import nachrechnen
@@ -43,14 +44,16 @@ def _stuecke(text: str) -> list[dict[str, str]]:
 
 def daten(b: Blatt, niveaus: list[Niveau], loesungen: bool) -> dict:
     """Was eine Layoutvorlage als daten.json bekommt."""
+    rahmen = b.arbeit
     return {
+        "arbeit": {"minuten": rahmen.minuten, "hilfsmittel": rahmen.hilfsmittel.strip() or "keine", "noten": bool(rahmen.schluessel)} if rahmen else None,
         "titel": b.titel, "fach": b.fach, "klasse": b.klasse, "loesungen": loesungen,
         "blaetter": [{
-            "niveau": n,
+            "niveau": n, "punkte": punkte(b, n), "grenzen": [f"{g:g}".replace(".", ",") for g in notengrenzen(rahmen.schluessel, punkte(b, n))] if rahmen else [],
             "aufgaben": [{
-                "titel": _stuecke(a.titel), "auftrag": _stuecke(a.auftrag), "zusatz": _stuecke(a.niveaus[n].zusatz), "zeilen": a.zeilen,
+                "titel": _stuecke(a.titel), "auftrag": _stuecke(a.auftrag), "zusatz": _stuecke(a.niveaus[n].zusatz), "zeilen": a.zeilen, "punkte": punkte_aufgabe(a, n),
                 "kurz": a.zeilen == 0 and all(len(re.sub(r"\\[a-z]+|[{}$]", "", i.f)) <= 32 for i in a.niveaus[n].items),
-                "items": [{"frage": _stuecke(i.f)} | ({"loesung": _stuecke(i.l), "geprueft": nachrechnen(i.f, i.l)} if loesungen else {}) for i in a.niveaus[n].items],
+                "items": [{"frage": _stuecke(i.f), "punkte": i.p} | ({"loesung": _stuecke(i.l), "bewertung": _stuecke(i.b), "geprueft": nachrechnen(i.f, i.l)} if loesungen else {}) for i in a.niveaus[n].items],
             } for a in b.aufgaben],
         } for n in niveaus],
     }
@@ -67,6 +70,11 @@ def layoutordner(unterricht: Path) -> Path:
 
 def layouts(unterricht: Path) -> list[str]:
     return [EINGEBAUT] + sorted(d.parent.name for d in layoutordner(unterricht).glob(f"*/{HAUPTDATEI}") if d.parent.name != EINGEBAUT)
+
+
+def kann_arbeiten(unterricht: Path, layout: str) -> bool:
+    """Eigene Layouts ohne „daten.arbeit“ würden Punkte und Arbeitszeit einfach weglassen."""
+    return layout == EINGEBAUT or "daten.arbeit" in (layoutordner(unterricht) / layout / HAUPTDATEI).read_text("utf-8")
 
 
 def _pruefe_name(name: str) -> None:
@@ -89,6 +97,8 @@ def _uebersetze(b: Blatt, unterricht: Path, layout: str, auftraege: list[tuple[l
     _pruefe_name(layout)
     if layout not in layouts(unterricht):
         raise Fehler(txt("Das Layout „{layout}“ gibt es nicht. Vorhanden: {vorhanden}", layout=layout, vorhanden=', '.join(layouts(unterricht))))
+    if b.arbeit and not kann_arbeiten(unterricht, layout):
+        layout = EINGEBAUT
     quelle = files("uebungsblatt") / "layouts" / EINGEBAUT if layout == EINGEBAUT else layoutordner(unterricht) / layout
     with as_file(quelle) as q:
         return _typst([q], layout, [daten(b, niveaus, loesungen) for niveaus, loesungen in auftraege], **optionen)

@@ -58,6 +58,16 @@ ANTWORT = [
 ]
 
 
+def _pruefaufgaben() -> list[dict]:
+    """Dieselben Aufgaben mit Punkten, als Klassenarbeit. Hier stimmt jede Lösung."""
+    aus = copy.deepcopy(ANTWORT)
+    aus[0]["niveaus"]["G"]["items"][1]["l"] = r"$\frac{1}{2}$"
+    for a, punkte, wofuer in zip(aus, (2, 4, 1), ("Gleicher Nenner 1, Ergebnis 1", "Ansatz 1, Rechnung 2, Antwortsatz 1", ""), strict=True):
+        for t in a["niveaus"].values():
+            t["items"] = [i | {"p": punkte, "b": wofuer} for i in t["items"]]
+    return aus
+
+
 def _folie(art: str, titel: str, punkte: list[str], notiz: str, **niveaus: list[tuple[str, str]]) -> dict:
     return {"art": art, "titel": titel, "punkte": punkte, "notiz": notiz, "aufgaben": [{"niveau": n, "f": f, "l": lo} for n, items in niveaus.items() for f, lo in items]}
 
@@ -99,7 +109,7 @@ def _modell(id: str, ein: float, aus: float) -> dict:
 
 
 class DemoAnbieter(FalscherAnbieter):
-    """Antwortet auf jede Anfrage mit demselben Blatt, denselben fünf Folien oder denselben Befunden, gekürzt auf die gewünschte Zahl von Aufgaben."""
+    """Antwortet auf jede Anfrage mit demselben Blatt (bei einer Klassenarbeit mit Punkten), denselben fünf Folien oder denselben Befunden, gekürzt auf die gewünschte Zahl von Aufgaben."""
 
     def __call__(self, r: httpx.Request) -> httpx.Response:
         if not r.url.path.endswith("/models"):
@@ -112,7 +122,8 @@ class DemoAnbieter(FalscherAnbieter):
                 self.antworten.append([f | {"aufgaben": [a for a in f["aufgaben"] if a["niveau"] in niveaus]} for f in FOLIEN])
             else:
                 niveaus = felder["aufgaben"]["items"]["properties"]["niveaus"]["properties"]
-                self.antworten.append([a | {"niveaus": {n: a["niveaus"][n] for n in niveaus}} for a in ANTWORT])
+                mit_punkten = "p" in next(iter(niveaus.values()))["properties"]["items"]["items"]["properties"]
+                self.antworten.append([a | {"niveaus": {n: a["niveaus"][n] for n in niveaus}} for a in (_pruefaufgaben() if mit_punkten else ANTWORT)])
         return super().__call__(r)
 
 

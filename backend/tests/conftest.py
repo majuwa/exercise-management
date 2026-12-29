@@ -22,6 +22,15 @@ def aufgabe(titel: str, niveaus: str = "GME") -> dict:
         n: {"zusatz": "", "items": [{"f": r"$\frac{1}{4}+\frac{1}{4}=$ ___", "l": r"$\frac{1}{2}$"}, {"f": "3 + 4 =", "l": "7"}]} for n in niveaus}}
 
 
+def pruefaufgabe(titel: str, niveaus: str = "GME") -> dict:
+    """Aufgabe einer Klassenarbeit: a) 2 Punkte, b) 1 Punkt."""
+    a = aufgabe(titel, niveaus)
+    for t in a["niveaus"].values():
+        t["items"][0] |= {"p": 2, "b": "Ansatz 1, Ergebnis 1"}
+        t["items"][1] |= {"p": 1, "b": ""}
+    return a
+
+
 def folie(titel: str, art: str = "erklaerung", niveaus: str = "GME", **rest) -> dict:
     aufgaben = [{"niveau": n, "f": f, "l": lo} for n in niveaus for f, lo in ((r"$\frac{1}{4}+\frac{1}{4}=$", r"$\frac{1}{2}$"), ("3 + 4 =", "7"))]
     return {"art": art, "titel": titel, "punkte": [r"Die Hälfte ist $\frac{1}{2}$."], "aufgaben": aufgaben if art == "aufgaben" else [], "notiz": f"Notiz zu {titel}"} | rest

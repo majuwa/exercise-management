@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -9,7 +10,7 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
-from .modelle import NIVEAUS, Anbieter, Aufgabe, Bezug, Fehler, Folie, Niveau
+from .modelle import NIVEAUS, Anbieter, Arbeit, Aufgabe, Bezug, Fehler, Folie, Niveau
 from .texte import txt
 
 ANBIETER: dict[str, tuple[str, str]] = {
@@ -37,6 +38,19 @@ REGELN_FOLIEN = """Du schreibst Folien für eine Unterrichtsstunde der Sekundars
 - Rechne jede Lösung nach. Nichts verlangen, was ein Bild braucht."""
 
 
+REGELN_ARBEIT = """Du schreibst eine Klassenarbeit für die Sekundarstufe I in Baden-Württemberg. Antworte nur mit JSON nach Schema, auf Deutsch (Fremdsprachenunterricht: Aufgabeninhalt in der Fremdsprache).
+- titel: nur das Thema, sachlich, ohne das Wort Klassenarbeit.
+- Die Aufgaben prüfen die genannten Standards. Niveaus: G grundlegend, M mittel, E erweitert; gleiche Aufgabe, passende Schwierigkeit, auf allen Niveaus gleich viele Punkte je Aufgabe.
+- Vom Leichten zum Schweren: etwa 30 % der Punkte für Wiedergeben, 50 % für Anwenden, 20 % für Übertragen und Begründen.
+- Jedes Niveau muss in der Arbeitszeit zu schaffen sein, Richtwert ein Punkt je zwei Minuten. Nur die genannten Hilfsmittel voraussetzen.
+- auftrag: gemeinsame, eindeutige Arbeitsanweisung mit Operator (berechne, vergleiche, begründe). zusatz: nur was ein Niveau zusätzlich braucht (Angaben, Text), sonst "". Keine Tipps und keine Lösungshinweise.
+- items: Teilaufgaben, die sich ohne das Ergebnis einer anderen lösen lassen. f = Frage oder Term, l = vollständige, richtige Lösung ohne Rechenweg, p = Punkte (ganze Zahl ab 1), b = wofür es die Punkte gibt, kurz, z. B. "Ansatz 1, Ergebnis 1", bei einem Punkt "". Keine Nummern, Buchstaben oder Punkte in f.
+- zeilen: Schreiblinien je Teilaufgabe, genug für Rechenweg oder Antwort, 0 bei kurzen Ergebnissen.
+- Formeln als LaTeX zwischen $...$, Lücken als ___. Dezimalkomma in Formeln als {,}. Sonst reiner Text, kein Markdown.
+- Vorlagen zeigen Art und Stil. Neue Zahlen, Namen und Kontexte verwenden, nichts abschreiben.
+- Rechne jede Lösung nach. Nichts verlangen, was ein Bild braucht, das nicht da ist."""
+
+
 @dataclass
 class Inhalt:
     fach: str
@@ -46,6 +60,7 @@ class Inhalt:
     wunsch: str
     standards: list[Bezug]
     vorlagen: list[str] = field(default_factory=list)
+    arbeit: Arbeit | None = None
 
 
 def schreibe_kopf(fach: str, klasse: str, niveaus: list[Niveau], standards: list[Bezug]) -> list[str]:
@@ -57,11 +72,17 @@ def schreibe_kopf(fach: str, klasse: str, niveaus: list[Niveau], standards: list
     return aus
 
 
+def schreibe_rahmen(a: Arbeit) -> str:
+    return f"Arbeitszeit: {a.minuten} Minuten. Hilfsmittel: {a.hilfsmittel.strip() or 'keine'}."
+
+
 def schreibe_anfrage(i: Inhalt, art: "Art | None" = None) -> str:
     aus = schreibe_kopf(i.fach, i.klasse, i.niveaus, i.standards)
     if i.vorlagen:
         aus.append("Vorlagen:\n" + "\n".join(f'"""\n{v}\n"""' for v in i.vorlagen))
     aus.append(f"Wunsch der Lehrkraft: {i.wunsch.strip()}")
+    if i.arbeit:
+        aus.append(schreibe_rahmen(i.arbeit))
     einzahl, mehrzahl = (art or BLATT).stueck
     aus.append(f"Erstelle genau 1 {einzahl}." if i.anzahl == 1 else f"Erstelle genau {i.anzahl} {mehrzahl}.")
     return "\n\n".join(aus)
@@ -82,11 +103,15 @@ def objekt(**p: Any) -> dict[str, Any]:
     return {"type": "object", "properties": p, "required": list(p), "additionalProperties": False}
 
 
-def schema(niveaus: list[Niveau]) -> dict[str, Any]:
+def schema(niveaus: list[Niveau], **je_item: Any) -> dict[str, Any]:
     text = {"type": "string"}
-    teil = objekt(zusatz=text, items={"type": "array", "items": objekt(f=text, l=text)})
+    teil = objekt(zusatz=text, items={"type": "array", "items": objekt(f=text, l=text, **je_item)})
     aufgabe = objekt(titel=text, auftrag=text, zeilen={"type": "integer"}, niveaus=objekt(**dict.fromkeys(niveaus, teil)))
     return objekt(titel=text, aufgaben={"type": "array", "items": aufgabe})
+
+
+def schema_arbeit(niveaus: list[Niveau]) -> dict[str, Any]:
+    return schema(niveaus, p={"type": "integer"}, b={"type": "string"})
 
 
 def schema_folien(niveaus: list[Niveau]) -> dict[str, Any]:
@@ -129,6 +154,14 @@ def lies_antwort(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, lis
     return titel, aus
 
 
+def lies_arbeit(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list[Aufgabe]]:
+    """Wie lies_antwort. Eine Aufgabe ohne Punkte ist für eine Klassenarbeit nicht brauchbar."""
+    titel, aufgaben = lies_antwort(roh, niveaus, anzahl)
+    # Das Wort setzt das Layout davor.
+    titel = re.sub(r"^Klassenarbeit\b[\s:–-]*", "", titel)
+    return titel, [a for a in aufgaben if all(i.p for t in a.niveaus.values() for i in t.items)]
+
+
 def lies_folien(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list[Folie]]:
     """Prüft jede Folie einzeln, wie lies_antwort."""
     titel, liste = _lies_json(roh, "folien")
@@ -144,7 +177,7 @@ def lies_folien(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list
 
 @dataclass(frozen=True)
 class Art:
-    """Was entstehen soll: Arbeitsblatt, Folien oder die Prüfung davon (siehe pruefung.py)."""
+    """Was entstehen soll: Arbeitsblatt, Klassenarbeit, Folien oder die Prüfung davon (siehe pruefung.py)."""
 
     name: str
     regeln: str
@@ -156,6 +189,7 @@ class Art:
 
 
 BLATT = Art("arbeitsblatt", REGELN, schema, lies_antwort, ("Aufgabe", "Aufgaben"), lambda anzahl, niveaus: 40 + anzahl * (60 + niveaus * 120))
+KLASSENARBEIT = Art("klassenarbeit", REGELN_ARBEIT, schema_arbeit, lies_arbeit, ("Aufgabe", "Aufgaben"), lambda anzahl, niveaus: 40 + anzahl * (70 + niveaus * 190))
 FOLIEN = Art("folien", REGELN_FOLIEN, schema_folien, lies_folien, ("Folie", "Folien"), lambda anzahl, niveaus: 40 + anzahl * 150 + niveaus * 250)
 
 

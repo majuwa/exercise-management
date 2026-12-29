@@ -68,6 +68,7 @@ flowchart TD
     auftrag[auftrag.py]
     formeln[formeln.py]
     rechnen[rechnen.py]
+    arbeit[arbeit.py]
   end
   M[modelle.py]
   I --> S --> F --> M
@@ -97,6 +98,7 @@ Two rules are tested in `tests/test_aufbau.py`: nothing below the interfaces imp
 | `folien.py` | Spread a slide deck over pages, with solution slides and continuation slides |
 | `praesentation.py` | Slide deck to an editable PowerPoint file |
 | `formeln.py` | Word and PowerPoint formulas to LaTeX, LaTeX to Typst, PowerPoint and plain text |
+| `arbeit.py` | Exams: add up points, read the grading key and convert it to points |
 | `rechnen.py` | Recalculate simple terms |
 | `einstellungen.py` | Settings, keys, cost log |
 | `modelle.py` | Shared data formats |
@@ -132,9 +134,17 @@ sequenceDiagram
 - **Checking.** `lies_antwort` validates each task alone, so one broken task does not lose the others. Broken tasks are dropped and requested once more. The raw answer is not stored; to debug a bad one, log `a.text` in `erzeuge`.
 - **Typesetting.** A layout is a folder with `layout.typ`. It is copied to a temporary folder together with `daten.json`, and Typst may read only that folder.
 
+### Exams
+
+An exam (Klassenarbeit) is a `Blatt` with the field `arbeit`: working time, permitted aids and grading key. Each `Item` then has points `p` and a note `b` on what they are for. Everything else is shared with worksheets. The [design](../openspec/changes/add-exams/design.md) has the reasons.
+
+- **Request.** `KLASSENARBEIT` in `ki.py` has its own rules and schema. `lies_arbeit` drops tasks without points, so they are requested once more.
+- **Totals and grades** are never asked from the model. `arbeit.py` computes them each time the PDFs are made. The grading key is not part of the request, so `erzeuge` puts the current one into a cached exam.
+- **Custom layouts.** A layout that does not mention `daten.arbeit` would silently leave out the points. `kann_arbeiten` in `satz.py` detects this and the built-in layout is used.
+
 ### Slides
 
-Slides take the same path. `Art` in `ki.py` bundles what differs: rules, schema, expected length and how the answer is read. `BLATT` and `FOLIEN` are its two values, and `Vorhaben` carries the chosen one.
+Slides take the same path. `Art` in `ki.py` bundles what differs: rules, schema, expected length and how the answer is read. `BLATT`, `KLASSENARBEIT` and `FOLIEN` are its values for creating, and `Vorhaben` carries the chosen one.
 
 - **Same pages for both files.** `seiten` in `folien.py` turns a `Foliensatz` into pages. It adds the title and solution slides without the model and splits long content by an estimated height. `praesentation.py` and `layouts/folien/layout.typ` only draw these pages. All measurements are in `folien.py`, so change them there.
 - **Formulas.** `formeln.py` parses LaTeX once and writes Typst, PowerPoint's OMML or plain text from the result. All three therefore know the same commands.
@@ -155,7 +165,7 @@ Slides take the same path. `Art` in `ki.py` bundles what differs: rules, schema,
 
 | Where | What |
 |---|---|
-| `~/Unterricht/material/<title>/` | `blatt.json` (the source, with the findings of the review) and the PDFs made from it |
+| `~/Unterricht/material/<title>/`, for exams `Klassenarbeit <title>/` | `blatt.json` (the source, with the findings of the review) and the PDFs made from it |
 | the same folder, for slides | `folien.json` (the source), `Folien.pptx` and `Folien.pdf` |
 | `~/Unterricht/bildungsplan/importiert/` | Loaded curricula as JSON |
 | `~/Unterricht/layouts/<name>/` | Custom layouts |
@@ -229,6 +239,7 @@ New features and changed behaviour are planned with OpenSpec first, fixes are no
 | `test_gui.py` | Whole path through the window by simulated clicks |
 | `test_bedeutung.py` | Search by meaning with a simulated language model |
 | `test_folien.py` | Slides: pages, PowerPoint file, PDF, command line |
+| `test_arbeit.py` | Exams: points, grading key, layouts, command line and window |
 | `test_pruefung.py` | AI review: findings, settings, command line and window |
 | `test_modellwahl.py` | Choosing models: list, prices, separate review model, missing models |
 | `test_sprache.py` | Complete translations, switching the language |
@@ -258,6 +269,7 @@ Restart the demo and add `en` to the last command for the English pictures.
 - Reading and search have been tested with small sample files, not with a teacher's real collection.
 - The search by meaning was measured with tasks and requests written for this purpose, on Linux. In that test the best task was right in 78 % of requests, with words alone in 28 %. Speed and memory on a Mac have not been measured.
 - The PowerPoint file has been opened with LibreOffice only, not with PowerPoint or Keynote. LibreOffice shows the plain text instead of the formulas.
+- The app does not check whether an exam fits its working time or has the same number of points at each level. It shows the totals.
 - Scans, images and drawings are not read, and slides contain none.
 - Curriculum versions that exist only as PDF cannot be loaded. The import depends on the structure of the ministry's website.
 - There is no Mac app bundle and no Canva import.
@@ -284,6 +296,9 @@ Restart the demo and add `en` to the last command for the English pictures.
 | Fehler | expected error with a message for the user |
 | `grenze` | limit of output tokens |
 | `naehe` | similarity of meaning, 0 to 1 |
+| Klassenarbeit, `arbeit`, `Arbeit` | exam (written class test) and its details |
+| Notenschlüssel, `schluessel`, `grenzen` | grading key: in percent, and converted to points |
+| `p`, `b` in `Item` | points (Punkte), what they are for (Bewertung) |
 | Lücke, Zeilen | gap to fill in (`___`), writing lines |
 | Niveau G, M, E | level: basic, middle, advanced |
 | `plane`, `schaetze`, `frage`, `setze` | plan, estimate the price, ask the model, typeset |

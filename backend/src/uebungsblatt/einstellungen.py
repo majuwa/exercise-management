@@ -23,11 +23,14 @@ class Einstellungen(BaseModel):
     pruefmodell_openrouter: str = ""
     limit: float = 5.0
     layout: str = "standard"
+    # Voreinstellung für neue Klassenarbeiten: ab so viel Prozent gibt es die Noten 1 bis 5. Leer heißt: ohne Noten.
+    notenschluessel: list[int] = [90, 70, 50, 30, 10]
     sprache: Literal["de", "en"] = "de"
     suche: Literal["wort", "lokal"] = "wort"
     pruefen: bool = False
     # Worauf die KI-Prüfung achten soll. Leer heißt: die mitgelieferte Beschreibung.
     pruefung_blatt: str = ""
+    pruefung_arbeit: str = ""
     pruefung_loesungen: str = ""
     pruefung_folien: str = ""
 
