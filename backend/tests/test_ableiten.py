@@ -97,3 +97,45 @@ def test_nur_wortliste(arbeit, anbieter):
     assert r.exit_code == 0, r.output
     assert "aufgaben" not in anbieter.gesendet[0]["response_format"]["json_schema"]["schema"]["properties"]
     assert "ein Teil vom Ganzen" in seite(arbeit.parent / "Klassenarbeit Brüche im Stadion – Wortliste" / "G.pdf")
+
+
+def test_gemerktes_gilt_nicht_mehr_nach_einer_verbesserung(arbeit, anbieter):
+    anbieter.antworten = [json.dumps({"aufgaben": [neu(1)]}), json.dumps({"aufgaben": []})]
+    assert lauf.invoke(cli.app, ["variante", str(arbeit), "--ja"]).exit_code == 1
+    b = json.loads((arbeit / "blatt.json").read_text("utf-8"))
+    b["aufgaben"][0]["niveaus"]["G"]["items"][0]["l"] = "verbessert"
+    (arbeit / "blatt.json").write_text(json.dumps(b), "utf-8")
+    anbieter.gesendet.clear()
+    anbieter.antworten = [json.dumps({"aufgaben": [neu(1), neu(2)]})]
+    assert lauf.invoke(cli.app, ["variante", str(arbeit), "--ja"]).exit_code == 0
+    assert "Aufgabe 1:" in anbieter.gesendet[0]["messages"][1]["content"]
+
+
+def test_fehlende_wortliste_wirft_nichts_weg(arbeit, anbieter):
+    def gleich(nr):
+        return {"nr": nr, "titel": "T", "auftrag": "", "niveaus": {n: {"zusatz": "", "items": [{"f": r"$\frac{1}{4}+\frac{1}{4}=$ ___"}, {"f": "3 + 4 ="}]} for n in "GME"}}
+
+    anbieter.antworten = [json.dumps({"aufgaben": [gleich(1), gleich(2)], "woerter": []})]
+    r = lauf.invoke(cli.app, ["sprache", str(arbeit), "--ja"])
+    assert r.exit_code == 0 and "keine Wortliste" in r.output
+    b = erzeugen.lies_blatt(arbeit.parent / "Klassenarbeit Brüche im Stadion – einfache Sprache" / "blatt.json")
+    # Eine verschwundene Arbeitsanweisung wird wiederhergestellt.
+    assert b.aufgaben[0].auftrag == "Berechne."
+
+
+def test_fehlendes_layout_kostet_nichts(arbeit, anbieter):
+    e = cli.ein.lade()
+    e.layout = "weg"
+    cli.ein.speichere(e)
+    r = lauf.invoke(cli.app, ["variante", str(arbeit), "--ja"])
+    assert r.exit_code == 1 and not anbieter.gesendet
+
+
+def test_formel_mit_nur_einem_strich(arbeit, anbieter):
+    a = neu(1)
+    a["niveaus"]["G"]["items"][0]["f"] = "$\x0crac{1}{3}$ ist"
+    anbieter.antworten = [json.dumps({"aufgaben": [a, neu(2)]})]
+    assert lauf.invoke(cli.app, ["variante", str(arbeit), "--ja"]).exit_code == 0
+    ordner = arbeit.parent / "Klassenarbeit Brüche im Stadion – Gruppe B"
+    assert erzeugen.lies_blatt(ordner / "blatt.json").aufgaben[0].niveaus["G"].items[0].f == r"$\frac{1}{3}$ ist"
+    assert lauf.invoke(cli.app, ["word", str(ordner)]).exit_code == 0

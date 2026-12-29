@@ -36,7 +36,8 @@ class Stunde:
 
     @property
     def kosten_max(self) -> float:
-        return sum(v.kosten_max + (v.pruefkosten[1] if self.pruefen else 0) for v in self.teile)
+        # Je Schritt kann eine Wiederholung für fehlende Teile dazukommen.
+        return sum(2 * v.kosten_max + (v.pruefkosten[1] if self.pruefen else 0) for v in self.teile)
 
 
 @dataclass
@@ -78,6 +79,7 @@ def erstelle(e: ein.Einstellungen, s: Stunde, zugang: Zugang, layout: str | None
                          hoechstens=geld(s.kosten_max), rest=geld(max(rest, 0))))
     aus = Ergebnisse()
     titel = ""
+    vorher = ein.kosten_monat()[0]
 
     def schritt(v: erzeugen.Vorhaben, fassung: str):
         def benenne(werk: Blatt | Foliensatz) -> None:
@@ -86,7 +88,6 @@ def erstelle(e: ein.Einstellungen, s: Stunde, zugang: Zugang, layout: str | None
 
         erg, ordner = dienst.erstelle(e, v, zugang, layout, frisch, s.pruefen, anpassen=benenne)
         aus.ordner.append(ordner)
-        aus.kosten += erg.kosten
         if erg.fehlend:
             aus.hinweise.append(txt("{teil}: {fehlend} Teile waren unvollständig und fehlen.", teil=fassung, fehlend=erg.fehlend))
         if erg.pruef_fehler:
@@ -102,4 +103,6 @@ def erstelle(e: ein.Einstellungen, s: Stunde, zugang: Zugang, layout: str | None
             weiter = "; ".join(f"{a.titel}: {next(iter(a.niveaus.values())).items[0].f}" for a in werk.aufgaben)
         except Fehler as x:
             aus.hinweise.append(txt("{teil} ist nicht entstanden: {grund}", teil=fassung, grund=str(x)))
+    # Auch was ohne Ergebnis blieb, wurde bezahlt.
+    aus.kosten = ein.kosten_monat()[0] - vorher
     return aus

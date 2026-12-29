@@ -287,7 +287,6 @@
   "Das Modell hat keine Wortliste geliefert. Ein anderes Modell hilft meist.": "The model returned no word list. Another model usually helps.",
   "Aufgabe {nummer} hat noch Fragen mit denselben Werten wie die Vorlage.": "Task {nummer} still has questions with the same values as the original.",
   "Aufgabe {nummer} hat ein Bild. Bitte prüfen, ob es zu den neuen Werten passt.": "Task {nummer} has a picture. Please check that it fits the new values.",
-  "Aufgabe {nummer}: Wo sich Zahlen geändert hätten, steht noch der alte Wortlaut.": "Task {nummer}: where numbers would have changed, the old wording is kept.",
   "Bitte einfache Sprache, Wortliste oder beides wählen.": "Please choose simple language, a word list or both.",
   "Daraus machen": "Make from this",
   "Gruppe B mit anderen Zahlen": "Group B with other numbers",
@@ -325,5 +324,8 @@
   "Neue Stunde": "New lesson",
   "Stunde erzeugen": "Create lesson",
   "Entsteht: Folien, ein Arbeitsblatt mit 4 Aufgaben und eine Hausaufgabe mit 2 Aufgaben.": "Creates slides, a worksheet with 4 tasks and homework with 2 tasks.",
-  "Im Preis enthalten.": "Included in the price."
+  "Im Preis enthalten.": "Included in the price.",
+  "Aufgabe {nummer}: Wo sich Zahlen geändert hätten oder Text verschwunden wäre, steht noch der alte Wortlaut.": "Task {nummer}: where numbers would have changed or text would have been lost, the old wording is kept.",
+  "Das Modell hat keine Wortliste geliefert. Du kannst sie einzeln nachholen mit „Nur Wortliste“.": "The model returned no word list. You can add it on its own with “Word list only”.",
+  "Seite {seite} wurde nicht gelesen: {grund}": "Page {seite} was not read: {grund}"
 }

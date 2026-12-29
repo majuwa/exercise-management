@@ -261,7 +261,7 @@ class Oberflaeche:
                     with box:
                         ui.tooltip(t.text[:600]).classes("whitespace-pre-wrap text-body2")
                 self.vorlagen[t.id] = box
-                for name in t.bilder if a["art"] is not FOLIEN else ():
+                for name in t.bilder if a["art"] is not FOLIEN and not a["ganz"] else ():
                     with ui.row().classes("w-full items-center no-wrap q-pl-lg"):
                         zeige_bild(erzeugen.bildordner() / name, "w-24")
                         self.bildwahl[t.id, name] = ui.input(txt("Bild beschreiben, um es zu verwenden"), placeholder=txt("z. B. Rechteck, 4 cm breit und 6 cm hoch"),
@@ -820,6 +820,8 @@ class Oberflaeche:
         if not (self.quelle.value or "").strip():
             raise Fehler(txt("Bitte einen Ordner oder eine Datei angeben."))
         b = await self._mit_fortschritt(self.lesebericht, partial(dienst.lies_ein, fotos=self.fotos.value), self.e, [Path(self.quelle.value.strip())], (self.quellfach.value or "").strip() or None, self.quellklasse.value)
+        # Nummern der Aufgaben können sich geändert haben.
+        self._veraltet()
         self.lesebericht.text = "\n".join([*lesebericht(b), *(f"{p.name}: {t}" for p, t in b.fehler)])
         await self._zeige_sammlung()
 

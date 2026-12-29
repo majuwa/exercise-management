@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from lxml import etree
@@ -36,17 +37,26 @@ LESER = 1
 
 def lies_text(pfad: Path, bildordner: Path | None = None) -> str:
     """Text der Datei. Mit Bildordner werden die Bilder dort abgelegt und im Text als Marke vermerkt."""
-    return lies(pfad, bildordner)[0]
+    return lies(pfad, bildordner).text
 
 
-def lies(pfad: Path, bildordner: Path | None = None) -> tuple[str, bool]:
-    """(Text, ob er ganz oder teilweise durch Texterkennung entstanden ist)"""
+@dataclass
+class Gelesen:
+    text: str
+    # Zeilen, die durch Texterkennung entstanden sind
+    erkannt: frozenset[str] = frozenset()
+    hinweise: tuple[str, ...] = ()
+
+
+def lies(pfad: Path, bildordner: Path | None = None) -> Gelesen:
     ext = pfad.suffix.lower()
-    erkannt = False
+    erkannt: list[str] = []
+    hinweise: list[str] = []
     if ext == ".pdf":
-        text, erkannt = _pdf(pfad, bildordner)
+        text, erkannt, hinweise = _pdf(pfad, bildordner)
     elif ext in FOTOFORMATE:
-        text, erkannt = ocr.lies(pfad.read_bytes()), True
+        text = ocr.lies(pfad.read_bytes())
+        erkannt = text.split("\n")
     elif ext == ".docx":
         text = _docx(pfad, bildordner)
     elif ext == ".pptx":
@@ -60,7 +70,7 @@ def lies(pfad: Path, bildordner: Path | None = None) -> tuple[str, bool]:
     text = saeubere(text)
     if len(re.sub(r"\W", "", bi.ohne_marken(text, ""))) < 10:
         raise Fehler(txt("Kein lesbarer Text gefunden."))
-    return text, erkannt
+    return Gelesen(text, frozenset(filter(None, saeubere("\n".join(erkannt)).split("\n"))), tuple(hinweise))
 
 
 def saeubere(text: str) -> str:
@@ -97,20 +107,26 @@ def teile(text: str) -> list[tuple[str, str]]:
 
 # --- PDF ---
 
-def _pdf(pfad: Path, bildordner: Path | None = None) -> tuple[str, bool]:
+def _pdf(pfad: Path, bildordner: Path | None = None) -> tuple[str, list[str], list[str]]:
     import pdfplumber
     from pdfminer.pdfdocument import PDFPasswordIncorrect
 
     try:
         with pdfplumber.open(pfad) as pdf:
             bilder = _pdf_bilder(pdf.pages, bildordner) if bildordner else {}
-            seiten, erkannt = [], False
+            seiten, erkannt, fehlend = [], [], []
             for i, s in enumerate(pdf.pages):
-                if _ist_scan(s):
-                    seiten.append(_erkenne(s))
-                    erkannt = True
-                else:
+                if not _ist_scan(s):
                     seiten.append(_seite(s, bilder.get(i, [])))
+                    continue
+                try:
+                    seiten.append(_erkenne(s))
+                    erkannt += seiten[-1]
+                except Fehler as x:
+                    fehlend.append((i + 1, x))
+            # Seiten mit echtem Text gehen nicht verloren, nur weil eine andere nicht erkannt werden kann.
+            if fehlend and not any(seiten):
+                raise fehlend[0][1]
     except Fehler:
         raise
     except PDFPasswordIncorrect:
@@ -119,7 +135,8 @@ def _pdf(pfad: Path, bildordner: Path | None = None) -> tuple[str, bool]:
         if isinstance(e.__cause__ or (e.args[0] if e.args else None), PDFPasswordIncorrect):
             raise Fehler(txt("Diese PDF ist mit einem Kennwort geschützt.")) from None
         raise Fehler(txt("Diese PDF lässt sich nicht öffnen.")) from e
-    return "\n".join(_ohne_kopf_und_fuss(seiten)), erkannt
+    hinweise = [txt("Seite {seite} wurde nicht gelesen: {grund}", seite=nr, grund=str(x)) for nr, x in fehlend]
+    return "\n".join(_ohne_kopf_und_fuss(seiten)), erkannt, hinweise
 
 
 def _ist_scan(seite) -> bool:

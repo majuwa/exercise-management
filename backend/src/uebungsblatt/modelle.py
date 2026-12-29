@@ -81,7 +81,8 @@ class Figur(BaseModel):
         ok = {
             "zahlenstrahl": lambda: len(w) >= 3 and w[1] > w[0] and w[2] > 0 and (w[1] - w[0]) / w[2] <= 40 and all(w[0] <= x <= w[1] for x in w[3:]),
             "koordinaten": lambda: 2 <= len(w) <= 30 and len(w) % 2 == 0 and all(abs(x) <= 50 for x in w),
-            "geraden": lambda: len(w) in (2, 4, 6) and all(abs(x) <= 20 for x in w),
+            # Jede Gerade muss durch das Feld von -6 bis 6 laufen, sonst wäre nichts zu sehen.
+            "geraden": lambda: len(w) in (2, 4, 6) and all(abs(x) <= 20 for x in w) and all(abs(b) < 6 + 6 * abs(m) for m, b in zip(w[::2], w[1::2], strict=True)),
             "rechteck": lambda: len(w) == 2 and min(w) > 0,
             "dreieck": lambda: len(w) == 3 and min(w) > 0 and 2 * max(w) < sum(w),
             "kreis": lambda: len(w) == 1 and w[0] > 0,

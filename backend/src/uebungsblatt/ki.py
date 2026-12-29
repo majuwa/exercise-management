@@ -198,7 +198,16 @@ def lies_objekt(roh: str) -> dict[str, Any]:
         daten = json.loads(roh[roh.index("{"):roh.rindex("}") + 1])
     except ValueError:
         return {}
-    return daten if isinstance(daten, dict) else {}
+    return _ohne_steuerzeichen(daten) if isinstance(daten, dict) else {}
+
+
+def _ohne_steuerzeichen(x: Any) -> Any:
+    """Schreibt ein Modell in JSON „\\frac“ mit nur einem Strich, entsteht ein Steuerzeichen. Das wird zurückgeholt."""
+    if isinstance(x, str):
+        return re.sub(r"[\x00-\x08\x0b-\x1f]", "", x.replace("\x0c", "\\f").replace("\x08", "\\b"))
+    if isinstance(x, list):
+        return [_ohne_steuerzeichen(v) for v in x]
+    return {k: _ohne_steuerzeichen(v) for k, v in x.items()} if isinstance(x, dict) else x
 
 
 def _lies_json(roh: str, name: str) -> tuple[str, list]:

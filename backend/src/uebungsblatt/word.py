@@ -2,6 +2,7 @@
 das Aussehen nur ähnlich. Formeln werden echte Word-Formeln, Zeichnungen Bilder."""
 
 import io
+import re
 from pathlib import Path
 
 from docx import Document
@@ -18,13 +19,18 @@ from .modelle import Blatt
 GRUEN, GRAU, ROT = RGBColor(0x1D, 0x4A, 0x3A), RGBColor(0x5A, 0x5A, 0x5A), RGBColor(0xA3, 0x20, 0x20)
 
 
+def _sauber(text: str) -> str:
+    """Zeichen, die in einer Word-Datei nicht stehen dürfen."""
+    return re.sub(r"[\x00-\x08\x0b-\x1f\ufffe\uffff]", "", text)
+
+
 def _schreibe(absatz, stuecke: list[dict], fett: bool = False) -> None:
     for s in stuecke:
         if s["art"] == "formel":
             # Erst als eigenes lxml-Element, dann in das Dokument übernehmen.
             absatz._p.append(etree.fromstring(etree.tostring(latex_nach_omml(s["latex"]))))
         else:
-            lauf = absatz.add_run("________" if s["art"] == "luecke" else s["wert"])
+            lauf = absatz.add_run("________" if s["art"] == "luecke" else _sauber(s["wert"]))
             lauf.bold = fett
 
 
@@ -32,7 +38,7 @@ def _absatz(d, text: str = "", groesse: float | None = None, fett: bool = False,
     p = d.add_paragraph()
     p.paragraph_format.keep_with_next = halten
     if text:
-        lauf = p.add_run(text)
+        lauf = p.add_run(_sauber(text))
         lauf.bold = fett
         if groesse:
             lauf.font.size = Pt(groesse)

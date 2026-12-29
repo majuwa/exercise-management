@@ -20,7 +20,7 @@ create table if not exists datei (
   id integer primary key, pfad text unique not null, pruefsumme text not null,
   fach text not null, klasse text not null, leser integer not null default 0, korrigiert integer not null default 0);
 create table if not exists aufgabe (
-  id integer primary key, datei integer not null references datei(id) on delete cascade,
+  id integer primary key autoincrement, datei integer not null references datei(id) on delete cascade,
   nr integer not null, titel text not null, text text not null, ungeprueft integer not null default 0);
 """
 
@@ -91,8 +91,8 @@ class Sammlung:
                     alt = db.execute("select id, pruefsumme, leser, korrigiert from datei where pfad = ?", (str(pfad),)).fetchone()
                     # Von Hand Verbessertes bleibt, solange die Datei selbst gleich ist.
                     gleich = alt is not None and alt[1] == summe and (alt[2] == LESER or bool(alt[3]))
-                    text, erkannt = ("", False) if gleich else lies(pfad, self.bildordner)
-                    aufgaben = [] if gleich else teile(text)
+                    gelesen = None if gleich else lies(pfad, self.bildordner)
+                    aufgaben = [] if gleich else teile(gelesen.text)
                 except (Fehler, OSError) as e:
                     b.fehler.append((pfad, str(e)))
                     continue
@@ -110,7 +110,8 @@ class Sammlung:
                     db.execute("update datei set leser = ?, korrigiert = 0 where id = ?", (LESER, did))
                     db.execute("delete from aufgabe where datei = ?", (did,))
                     db.executemany("insert into aufgabe (datei, nr, titel, text, ungeprueft) values (?, ?, ?, ?, ?)",
-                                   [(did, i, titel, text, int(erkannt)) for i, (titel, text) in enumerate(aufgaben, 1)])
+                                   [(did, i, titel, text, int(not gelesen.erkannt.isdisjoint(text.split("\n")))) for i, (titel, text) in enumerate(aufgaben, 1)])
+                    b.fehler += [(pfad, h) for h in gelesen.hinweise]
                 b.neu += 1
                 b.aufgaben += len(aufgaben)
         return b

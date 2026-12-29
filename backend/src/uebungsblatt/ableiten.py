@@ -12,8 +12,8 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from . import bilder as bi
+from . import dienst, erzeugen, satz
 from . import einstellungen as ein
-from . import erzeugen, satz
 from .ki import (
     REGELN_ZEICHNUNG,
     Art,
@@ -34,7 +34,7 @@ from .modelle import Aufgabe, Blatt, Fehler, Wort
 from .texte import txt
 
 Was = Literal["gruppe", "nachschrieb", "ueben", "einfach", "woerter", "einfach+woerter"]
-SPRACHFAECHER = ("deutsch", "englisch", "französisch", "spanisch", "italienisch", "latein", "d", "e1", "f1", "f2", "spa", "l1", "l2")
+SPRACHFAECHER = ("deutsch", "englisch", "französisch", "spanisch", "italienisch", "latein", "russisch", "türkisch", "fremdsprache")
 BUCHSTABEN = "BCDEF"
 
 _FORM = """Antworte nur mit JSON nach Schema, auf Deutsch (Fremdsprachenunterricht: Aufgabeninhalt in der Fremdsprache).
@@ -52,7 +52,7 @@ REGELN_UEBEN = f"""Du schreibst ein Übungsblatt, mit dem sich die Klasse auf di
 - auftrag: gemeinsame Arbeitsanweisung. zusatz: nur was ein Niveau zusätzlich braucht, sonst "". zeilen: Schreiblinien je Teilaufgabe.
 - items: f = Frage, l = vollständige, richtige Lösung. Keine Nummern davor.
 - checkliste: 3 bis 8 kurze Sätze, die mit „Ich kann“ beginnen und zusammen alles abdecken, was die Arbeit verlangt, für die Klasse verständlich.
-- Nichts verlangen, was ein Bild braucht, das weder genannt noch gezeichnet ist.
+- Nichts verlangen, was ein Bild braucht. Nur Zeichnungen aus „zeichnungen“ gibt es, falls das Schema sie vorsieht.
 - Formeln als LaTeX zwischen $...$, Lücken als ___. Rechne jede Lösung nach."""
 
 _EINFACH = """- Formuliere titel, auftrag, zusatz und jede Frage f in einfacher Sprache: kurze Sätze, bekannte Wörter, keine Nebensätze, wenn möglich Verben im Aktiv.
@@ -114,13 +114,14 @@ def _art(was: Was, q: Blatt) -> Art:
     if sprache:
         regeln = "\n".join(["Du hilfst Schülerinnen und Schülern, die noch Deutsch lernen oder schwer lesen. " + _FORM, *([_EINFACH] if einfach else []), *([_WOERTER] if woerter else [])])
     else:
-        regeln = "\n\n".join([REGELN_FASSUNG, *([REGELN_ZEICHNUNG] if figuren else [])])
+        zeichnung = REGELN_ZEICHNUNG.replace("nr = Nummer der Aufgabe in deiner Liste ab 1", "nr = dieselbe nr wie bei der Aufgabe")
+        regeln = "\n\n".join([REGELN_FASSUNG, *([zeichnung] if figuren else [])])
     return Art("sprache" if sprache else "fassung", regeln, schema_von, lambda *_: ("", []), ("Aufgabe", "Aufgaben"), lambda *_: 0, True)
 
 
-def _aufgabentext(nr: int, a: Aufgabe, q: Blatt) -> str:
+def _aufgabentext(nr: int, a: Aufgabe, q: Blatt, mit_bild: bool) -> str:
     zeilen = [f"Aufgabe {nr}: {a.titel}", f"auftrag: {a.auftrag}"]
-    if a.bild:
+    if a.bild and mit_bild:
         zeilen.append(f"Bild bei der Aufgabe: {a.bildtext or 'ohne Beschreibung'}")
     for n, t in a.niveaus.items():
         if t.zusatz:
@@ -131,11 +132,11 @@ def _aufgabentext(nr: int, a: Aufgabe, q: Blatt) -> str:
     return "\n".join(zeilen)
 
 
-def _anfrage(q: Blatt, nummern: list[int], schluss: str) -> str:
+def _anfrage(q: Blatt, nummern: list[int], schluss: str, mit_bild: bool = True) -> str:
     aus = [*schreibe_kopf(q.fach, q.klasse, q.niveaus, q.standards), f"Titel: {q.titel}"]
     if q.arbeit:
         aus.append(schreibe_rahmen(q.arbeit))
-    aus += [_aufgabentext(nr, q.aufgaben[nr - 1], q) for nr in nummern]
+    aus += [_aufgabentext(nr, q.aufgaben[nr - 1], q, mit_bild) for nr in nummern]
     return "\n\n".join([*aus, schluss])
 
 
@@ -168,10 +169,10 @@ def plane(e: ein.Einstellungen, zugang: Zugang, ordner: Path, was: Was) -> Ablei
         raise Fehler(txt("Von diesem Blatt gibt es schon genug Gruppen."))
     nummern = list(range(1, len(q.aufgaben) + 1))[: 10 if was == "ueben" else None]
     art = _mit_laenge(_art(was, q), _laenge(was, q, nummern))
-    anfrage = _anfrage(q, nummern, _schluss(was, q, len(nummern)))
+    anfrage = _anfrage(q, nummern, _schluss(was, q, len(nummern)), was != "ueben")
     modell = erzeugen._waehle_modell(zugang, e.modell)
     hinweise = []
-    if "einfach" in was and q.fach.lower() in SPRACHFAECHER:
+    if "einfach" in was and any(w in q.fach.lower() for w in SPRACHFAECHER):
         hinweise.append(txt("Im Sprachunterricht kann gerade der Wortlaut geprüft werden. Bitte die neue Fassung genau vergleichen."))
     return Ableitung(was, ordner, q, art, anfrage, modell, *schaetze(anfrage, art, len(nummern), q.niveaus, modell)[2:], hinweise)
 
@@ -179,6 +180,8 @@ def plane(e: ein.Einstellungen, zugang: Zugang, ordner: Path, was: Was) -> Ablei
 def erzeuge(e: ein.Einstellungen, a: Ableitung, zugang: Zugang) -> Abgeleitet:
     """Fragt die KI, prüft die Antwort gegen die Vorlage und legt das Ergebnis in einem neuen Ordner ab."""
     q = a.quelle
+    # Vor dem Senden, damit ein fehlendes Layout kein Geld kostet.
+    dienst.pruefe_layout(e, e.layout)
     stand = {"kosten": 0.0, "geschaetzt": False}
 
     def sende(anfrage: str, art: Art, anzahl: int) -> str:
@@ -197,13 +200,13 @@ def erzeuge(e: ein.Einstellungen, a: Ableitung, zugang: Zugang) -> Abgeleitet:
     ziel = erzeugen.lege_ab(werk, e.pfad)
     bi.kopiere([x.bild for x in werk.aufgaben], a.ordner / "bilder", ziel / "bilder")
     bi.kopiere(werk.bilder, a.ordner / "bilder", ziel / "bilder")
-    satz.setze(werk, ziel, e.pfad, e.layout)
     if a.was == "gruppe":
-        # Neu lesen, denn inzwischen kann jemand das Blatt geändert haben.
+        # Neu lesen, denn inzwischen kann jemand das Blatt geändert haben. Erst merken, dann setzen.
         alt = erzeugen.lies_blatt(a.ordner / erzeugen.BLATTDATEI)
         alt = alt.model_copy(update={"gruppe": "A", "vergeben": [*alt.vergeben, werk.gruppe]})
-        satz.setze(alt, a.ordner, e.pfad, e.layout)
         ein.schreibe_json(a.ordner / erzeugen.BLATTDATEI, alt.model_dump())
+        satz.setze(alt, a.ordner, e.pfad, e.layout)
+    satz.setze(werk, ziel, e.pfad, e.layout)
     return Abgeleitet(werk, ziel, stand["kosten"], stand["geschaetzt"], hinweise)
 
 
@@ -243,6 +246,8 @@ def _neue_aufgabe(a: Ableitung, x: dict, nr: int) -> Aufgabe | None:
     neu = alt.model_dump()
     try:
         neu["titel"], neu["auftrag"] = x["titel"].strip() or alt.titel, x["auftrag"].strip()
+        if fassung and alt.auftrag and not neu["auftrag"]:
+            return None
         for n, teil in alt.niveaus.items():
             antwort = x["niveaus"][n]
             if len(antwort["items"]) != len(teil.items):
@@ -267,7 +272,8 @@ def _behalte_zahlen(alt: Aufgabe, neu: Aufgabe) -> bool:
 
     def pruefe(wo, quelle, feld: str) -> None:
         nonlocal geaendert
-        if _signatur(getattr(wo, feld)) != _signatur(getattr(quelle, feld)):
+        verschwunden = getattr(quelle, feld).strip() and not getattr(wo, feld).strip()
+        if verschwunden or _signatur(getattr(wo, feld)) != _signatur(getattr(quelle, feld)):
             setattr(wo, feld, getattr(quelle, feld))
             geaendert = True
 
@@ -286,12 +292,16 @@ def _fassung(a: Ableitung, zugang: Zugang, sende, hinweise: list[str]) -> Blatt:
     mit_aufgaben = a.was != "woerter"
     alle = list(range(1, len(q.aufgaben) + 1))
     # Brauchbares aus einem früheren, unvollständigen Versuch wird nicht noch einmal bezahlt.
-    kennung = hashlib.sha256(json.dumps([zugang.anbieter, a.modell.id, a.was, a.art.regeln, a.art.schema(q.niveaus), a.anfrage]).encode()).hexdigest()
+    kennung = hashlib.sha256(json.dumps([zugang.anbieter, a.modell.id, a.was, a.art.regeln, a.art.schema(q.niveaus), a.anfrage,
+                                      # Lösungen, Punkte und Bilder stehen nicht in der Anfrage, aber im Ergebnis.
+                                      [x.model_dump() for x in q.aufgaben]]).encode()).hexdigest()
     speicher = ein.datenordner() / "speicher" / f"{kennung}.teil.json"
     fertig: dict[int, Aufgabe] = {}
-    if speicher.exists():
-        fertig = {int(k): Aufgabe.model_validate(v) for k, v in json.loads(speicher.read_text("utf-8")).items()}
     woerter: list[Wort] = []
+    if speicher.exists():
+        gemerkt = json.loads(speicher.read_text("utf-8"))
+        fertig = {int(k): Aufgabe.model_validate(v) for k, v in gemerkt["aufgaben"].items()}
+        woerter = [Wort.model_validate(w) for w in gemerkt["woerter"]]
 
     for versuch in range(2):
         offen = [nr for nr in alle if nr not in fertig] if mit_aufgaben else []
@@ -324,9 +334,11 @@ def _fassung(a: Ableitung, zugang: Zugang, sende, hinweise: list[str]) -> Blatt:
     if mit_aufgaben and len(fertig) < len(alle):
         # Eine unvollständige zweite Gruppe wäre ungerecht, deshalb wird nichts als Fassung gespeichert.
         if fertig:
-            ein.schreibe_json(speicher, {str(k): v.model_dump() for k, v in fertig.items()})
+            ein.schreibe_json(speicher, {"aufgaben": {str(k): v.model_dump() for k, v in fertig.items()}, "woerter": [w.model_dump() for w in woerter]})
         raise Fehler(txt("Das Modell hat nicht alle Aufgaben brauchbar geliefert. Die brauchbaren sind gemerkt: Beim nächsten Versuch werden nur die fehlenden angefragt."))
-    if "woerter" in a.was and not woerter:
+    if "woerter" in a.was and not woerter and mit_aufgaben:
+        hinweise.append(txt("Das Modell hat keine Wortliste geliefert. Du kannst sie einzeln nachholen mit „Nur Wortliste“."))
+    elif "woerter" in a.was and not woerter:
         raise Fehler(txt("Das Modell hat keine Wortliste geliefert. Ein anderes Modell hilft meist."))
     speicher.unlink(missing_ok=True)
 
@@ -340,7 +352,7 @@ def _fassung(a: Ableitung, zugang: Zugang, sende, hinweise: list[str]) -> Blatt:
     elif mit_aufgaben:
         for nr, (alt, neu) in enumerate(zip(q.aufgaben, aufgaben, strict=True), 1):
             if _behalte_zahlen(alt, neu):
-                hinweise.append(txt("Aufgabe {nummer}: Wo sich Zahlen geändert hätten, steht noch der alte Wortlaut.", nummer=nr))
+                hinweise.append(txt("Aufgabe {nummer}: Wo sich Zahlen geändert hätten oder Text verschwunden wäre, steht noch der alte Wortlaut.", nummer=nr))
 
     neu_blatt = q.model_copy(deep=True, update={"aufgaben": aufgaben, "vergeben": [], "woerter": woerter or q.woerter})
     if a.was == "gruppe":

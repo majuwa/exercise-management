@@ -65,3 +65,22 @@ def test_echte_texterkennung(tmp_path):
     (tmp_path / "s.typ").write_text('#set page(width: 12cm, height: 6cm)\n#set text(16pt)\nAufgabe 1\n\nBerechne die Fläche des Rechtecks.')
     text = ECHT(typst.compile(tmp_path / "s.typ", format="png", ppi=200))
     assert "Aufgabe 1" in text and "Fläche" in text
+
+
+def test_nur_erkannte_seiten_werden_markiert_und_keine_geht_sonst_verloren(tmp_path, monkeypatch):
+    from PIL import Image
+
+    Image.new("RGB", (600, 850), "gray").save(tmp_path / "p.png")
+    (tmp_path / "s.typ").write_text('#set page(margin: 1cm)\nAufgabe 1\n\nRechne drei plus vier aus.\n#page(margin: 0pt, image("p.png", width: 100%, height: 100%))')
+    (tmp_path / "s.pdf").write_bytes(typst.compile(tmp_path / "s.typ", root=tmp_path))
+    monkeypatch.setattr(ocr, "lies", lambda daten: "Übung 2\nNur erkannt")
+    lauf.invoke(cli.app, ["einlesen", str(tmp_path / "s.pdf")])
+    assert [t.ungeprueft for t in aufgaben()] == [False, True]
+
+    def keine(daten):
+        raise ocr.Fehler("Tesseract fehlt.")
+
+    monkeypatch.setattr(ocr, "lies", keine)
+    lauf.invoke(cli.app, ["entfernen", str(tmp_path / "s.pdf")])
+    r = lauf.invoke(cli.app, ["einlesen", str(tmp_path / "s.pdf")])
+    assert "Seite 2 wurde nicht gelesen" in r.output and [t.titel for t in aufgaben()] == ["Aufgabe 1"]

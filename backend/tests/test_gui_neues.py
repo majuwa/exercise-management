@@ -35,8 +35,8 @@ async def test_daraus_machen_und_word(user: User, material, umgebung, anbieter, 
     user.find(marker="machen-gruppe").click()
     await user.should_see("Neues Blatt aus diesem machen", retries=50)
     user.find(kind=ui.button, content="Senden").click()
-    await warte(lambda: erzeugen.lies_blatt(ordner / "blatt.json").gruppe == "A")
-    assert (umgebung / "material" / "Brüche im Stadion – Gruppe B" / "G.pdf").is_file()
+    await warte(lambda: (umgebung / "material" / "Brüche im Stadion – Gruppe B" / "G.pdf").is_file())
+    assert erzeugen.lies_blatt(ordner / "blatt.json").gruppe == "A"
 
 
 async def test_ganze_stunde(user: User, material, umgebung, anbieter):
