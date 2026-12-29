@@ -1,18 +1,18 @@
-"""KI-Prüfung fertiger Arbeitsblätter und Folien: Anfrage, Befunde lesen, übernehmen und verwerfen."""
+"""KI-Prüfung fertiger Arbeitsblätter, Klassenarbeiten und Folien: Anfrage, Befunde lesen, übernehmen und verwerfen."""
 
 import hashlib
 from collections.abc import Iterator
 
 from . import folien
 from .einstellungen import Einstellungen
-from .ki import FOLIEN, Art, Modell, lies_objekt, objekt, schaetze, schreibe_kopf
+from .ki import BLATT, FOLIEN, KLASSENARBEIT, Art, Modell, lies_objekt, objekt, schaetze, schreibe_kopf, schreibe_rahmen
 from .modelle import Aufgabe, Befund, Blatt, Folie, Foliensatz, Item, Niveau
 from .rechnen import nachrechnen
 from .texte import txt
 
 HOECHSTENS = 15  # steht auch in REGELN
 
-# Die feste Form der Antwort. Worauf geprüft wird, steht in den drei Beschreibungen darunter, die die Lehrkraft ändern kann.
+# Die feste Form der Antwort. Worauf geprüft wird, steht in den Beschreibungen darunter, die die Lehrkraft ändern kann.
 REGELN = """Du prüfst Unterrichtsmaterial für die Sekundarstufe I in Baden-Württemberg, das eine KI geschrieben hat. Gehe davon aus, dass es Fehler enthält, und suche sie. Antworte nur mit JSON nach Schema, auf Deutsch (Fremdsprachenunterricht: neu in der Fremdsprache).
 - rechnung: Löse zuerst jede Teilaufgabe selbst, nur kurz das Ergebnis. Schreibe nicht aus den Lösungen ab. Vergleiche erst danach.
 - befunde: nur echte Mängel, wichtigste zuerst, höchstens 15. Kein Lob, keine Geschmacksfragen. Ohne Mängel eine leere Liste.
@@ -26,6 +26,13 @@ BESCHREIBUNG_BLATT = """Prüfe so streng wie eine Fachlehrkraft, die das Blatt m
 - Aufgaben, die nicht zu Standards, Klasse oder Wunsch passen
 - falscher Schwierigkeit: G zu schwer, E zu leicht, kein Unterschied zwischen den Niveaus
 - unklarer Sprache, fehlenden Angaben und Verweisen auf Bilder, die es nicht gibt"""
+
+BESCHREIBUNG_ARBEIT = """Prüfe so streng wie eine Fachlehrkraft, die danach Noten geben muss. Suche nach:
+- fachlichen Fehlern und Aufgaben, die mehrdeutig oder nicht lösbar sind
+- Aufgaben, die nicht zu Standards, Klasse oder Wunsch passen oder andere Hilfsmittel brauchen
+- falscher Schwierigkeit, vor allem zu schwer für G, und zu viel oder zu wenig für die Arbeitszeit
+- Punkten, die nicht zum Aufwand passen, und unklarer Verteilung der Punkte
+- Lösungen oder Tipps, die in einer Aufgabe verraten werden"""
 
 BESCHREIBUNG_LOESUNGEN = """Vergleiche jede Lösung mit deinem eigenen Ergebnis. Suche nach:
 - falschen Ergebnissen, auch bei Textaufgaben
@@ -45,14 +52,19 @@ FELDER_FOLIEN = ("titel", "punkt", "notiz", "frage", "loesung", "sonst")
 Werk = Blatt | Foliensatz
 
 
-def _regeln(e: Einstellungen, ist_folien: bool) -> str:
-    inhalt = (e.pruefung_folien or BESCHREIBUNG_FOLIEN) if ist_folien else (e.pruefung_blatt or BESCHREIBUNG_BLATT)
-    return f"{REGELN}\n\n{'Folien' if ist_folien else 'Arbeitsblatt'}:\n{inhalt}\n\nLösungen:\n{e.pruefung_loesungen or BESCHREIBUNG_LOESUNGEN}"
+def _regeln(e: Einstellungen, was: Art) -> str:
+    name, inhalt = {
+        BLATT.name: ("Arbeitsblatt", e.pruefung_blatt or BESCHREIBUNG_BLATT),
+        KLASSENARBEIT.name: ("Klassenarbeit", e.pruefung_arbeit or BESCHREIBUNG_ARBEIT),
+        FOLIEN.name: ("Folien", e.pruefung_folien or BESCHREIBUNG_FOLIEN),
+    }[was.name]
+    return f"{REGELN}\n\n{name}:\n{inhalt}\n\nLösungen:\n{e.pruefung_loesungen or BESCHREIBUNG_LOESUNGEN}"
 
 
-def _art(e: Einstellungen, ist_folien: bool) -> Art:
+def _art(e: Einstellungen, was: Art) -> Art:
+    """Die Prüfung von etwas, das mit der Art „was“ erzeugt wurde."""
     text, zahl = {"type": "string"}, {"type": "integer"}
-    felder = FELDER_FOLIEN if ist_folien else FELDER_BLATT
+    felder = FELDER_FOLIEN if was is FOLIEN else FELDER_BLATT
 
     def schema(niveaus: list[Niveau]) -> dict:
         befund = objekt(nr=zahl, niveau={"type": "string", "enum": [*niveaus, "alle"]}, teil=zahl, feld={"type": "string", "enum": list(felder)}, problem=text, neu=text)
@@ -60,16 +72,16 @@ def _art(e: Einstellungen, ist_folien: bool) -> Art:
         return objekt(rechnung=text, befunde={"type": "array", "items": befund})
 
     # lies und stueck braucht nur das Erzeugen; die Befunde liest lies_befunde.
-    return Art("pruefung", _regeln(e, ist_folien), schema, lambda *_: ("", []), ("", ""), lambda teile, _: 400 + teile * 30)
+    return Art("pruefung", _regeln(e, was), schema, lambda *_: ("", []), ("", ""), lambda teile, _: 400 + teile * 30)
 
 
 def pruefart(e: Einstellungen, werk: Werk) -> Art:
-    return _art(e, isinstance(werk, Foliensatz))
+    return _art(e, FOLIEN if isinstance(werk, Foliensatz) else KLASSENARBEIT if werk.arbeit else BLATT)
 
 
 def schaetze_vorab(e: Einstellungen, art: Art, anfrage: str, anzahl: int, niveaus: list[Niveau], m: Modell) -> tuple[float, float]:
     """(erwartete, höchste) Kosten der Prüfung von etwas, das es noch nicht gibt."""
-    p = _art(e, art is FOLIEN)
+    p = _art(e, art)
     # Etwa drei Teilaufgaben je Niveau; bei Folien meist auf einer einzigen Aufgabenfolie.
     teile = 3 * len(niveaus) * (1 if art is FOLIEN else anzahl)
     _, _, erwartet, hoechstens = schaetze(anfrage, p, teile, niveaus, m)
@@ -98,7 +110,10 @@ def schreibe_anfrage(werk: Werk) -> str:
     """Erst alle Aufgaben, dann alle Lösungen: So löst das Modell selbst, bevor es vergleicht."""
     ist_folien = isinstance(werk, Foliensatz)
     aus = [*schreibe_kopf(werk.fach, werk.klasse, werk.niveaus, werk.standards), f"Wunsch der Lehrkraft: {werk.wunsch.strip()}", f"Titel: {werk.titel}"]
-    loesungen = []
+    arbeit = None if ist_folien else werk.arbeit
+    if arbeit:
+        aus.append(schreibe_rahmen(arbeit))
+    loesungen, punkte = [], []
     for nr, t in enumerate(_teile(werk), 1):
         if isinstance(t, Folie):
             zeilen = [f"Folie {nr} ({t.art}): {t.titel}", *(f"punkt ({k}) {p}" for k, p in enumerate(t.punkte, 1)), *([f"notiz: {t.notiz}"] if t.notiz else [])]
@@ -108,7 +123,10 @@ def schreibe_anfrage(werk: Werk) -> str:
         aus.append("\n".join(zeilen))
         if l := [f"[{n}] ({k}) {a.l}" for n, liste in _items(t) for k, a in enumerate(liste, 1)]:
             loesungen.append("\n".join([f"{'Folie' if ist_folien else 'Aufgabe'} {nr}", *l]))
-    return "\n\n".join([*aus, *(["Lösungen:", *loesungen] if loesungen else [])])
+        if arbeit:
+            # Eigener Abschnitt, damit die Punkte nicht in einem Vorschlag für Frage oder Lösung landen.
+            punkte.append("\n".join([f"Aufgabe {nr}", *(f"[{n}] ({k}) {a.p}{f': {a.b}' if a.b else ''}" for n, liste in _items(t) for k, a in enumerate(liste, 1))]))
+    return "\n\n".join([*aus, *(["Lösungen:", *loesungen] if loesungen else []), *(["Punkte:", *punkte] if punkte else [])])
 
 
 def stand(werk: Werk) -> str:

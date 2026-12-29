@@ -2,11 +2,11 @@
 
 [Deutsch](handbuch.md) · **English**
 
-"Übungsblatt" (exercise sheet) creates new worksheets from your existing worksheets and the Baden-Württemberg curriculum (Bildungsplan). You describe what you want and get one PDF for each of the levels G, M and E, plus one PDF with all solutions. In the same way, you get [slides](#create-slides) for a lesson, as a PowerPoint file and a PDF.
+"Übungsblatt" (exercise sheet) creates new worksheets from your existing worksheets and the Baden-Württemberg curriculum (Bildungsplan). You describe what you want and get one PDF for each of the levels G, M and E, plus one PDF with all solutions. In the same way, you get [exams](#create-an-exam) with points and a grading key, and [slides](#create-slides) for a lesson, as a PowerPoint file and a PDF.
 
-The app starts in German. You switch it to English in the [first step of the setup](#1-switch-to-english). The worksheets and the commands for the Terminal stay in German.
+The app starts in German. You switch it to English in the [first step of the setup](#1-switch-to-english). The worksheets, exams and the commands for the Terminal stay in German.
 
-**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Create slides](#create-slides) · [AI review](#have-it-reviewed-by-the-ai) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
+**Contents:** [Overview](#overview) · [What you need](#what-you-need) · [Install](#install) · [Set up once](#set-up-once) · [Create a worksheet](#create-a-worksheet) · [Create an exam](#create-an-exam) · [Create slides](#create-slides) · [AI review](#have-it-reviewed-by-the-ai) · [Privacy and copyright](#privacy-and-copyright) · [Costs](#costs) · [Troubleshooting](#troubleshooting) · [Advanced use](#advanced-use)
 
 > **Check every worksheet before you use it.** An AI writes the tasks and solutions, and it makes mistakes. The app only recalculates simple arithmetic itself.
 >
@@ -178,6 +178,35 @@ Click **Open folder with PDFs**. It contains a PDF for each level you chose, for
 
 You find earlier worksheets in the app under **Worksheets** on the left, and in the Finder in your home folder under `Unterricht/material/`.
 
+## Create an exam
+
+This creates a written class test (Klassenarbeit).
+
+1. Click **New sheet** and then **Exam** at the top.
+2. Describe in German what is tested, and choose the subject, the class, the number of tasks and the levels. Also enter the working time and the **Permitted aids**, for example "Taschenrechner" (calculator). Empty means none.
+3. Click **Find matches** and check the selection and the price as for a [worksheet](#2-check-the-selection).
+4. Click **Create exam**.
+
+![Details for an exam](bilder/en/12-klassenarbeit-wunsch.png)
+
+As for a worksheet, you get one PDF for each level and one with all solutions. In addition, there is:
+
+- **On the exam:** working time, permitted aids, the points for each task and each part, and space for points and grade.
+- **With the solutions:** what the points are for, and the grading key converted to points.
+
+![A finished exam with a preview](bilder/en/13-klassenarbeit.png)
+
+At the top you see how many points there are at each level. The AI is told to distribute them equally and to keep to the working time. Check this yourself, ideally by working through the exam once.
+
+- The pencil next to a task also lets you change the points and the text that says what they are for. Points are whole numbers. The app works out totals and the grading key again.
+- **Change details** opens the title, working time, permitted aids and grading key of this exam.
+
+### Grading key
+
+The grading key has five numbers: the percentage of points needed for each of the grades 1 to 5. The default is 90, 70, 50, 30, 10. This is only a suggestion. Under **Settings**, enter your school's key in **Grading key for new exams** and click **Save**. If you leave the field empty, exams have points only and no space for a grade. The app rounds the limits up to half points.
+
+The same key applies to G, M and E. So a grade always refers to the level at which the exam was written.
+
 ## Create slides
 
 1. Click **New sheet** and then **Slides** at the top.
@@ -201,7 +230,7 @@ Like everything the AI writes, you have to check the slides before you use them.
 
 ## Have it reviewed by the AI
 
-In a review, the AI looks for mistakes in a worksheet or in slides. It solves the tasks itself and compares its results with the solutions, also for word problems. A [different model](#6-choose-an-ai-model-optional) than the one that wrote the tasks may find mistakes the first one misses. A review costs one more request. There are two ways:
+In a review, the AI looks for mistakes in a worksheet, an exam or slides. It solves the tasks itself and compares its results with the solutions, also for word problems. A [different model](#6-choose-an-ai-model-optional) than the one that wrote the tasks may find mistakes the first one misses. A review costs one more request. There are two ways:
 
 - **Right after creating:** Tick **Then have it reviewed by the AI** before you create the worksheet or slides.
 - **Later:** Open the finished worksheet or slides and click **Start review**. The app shows the price and what is sent. Click **Send for review**. After changes, you can click **Review again**.
@@ -218,13 +247,13 @@ If you change a text that a finding refers to, the finding disappears. The revie
 
 ### Set what the AI looks for
 
-Under **Settings**, the section **AI review** has a description each for worksheets, solutions and slides. Change them as you like, for example "Achte auf einfache Sprache für Kinder, die Deutsch lernen" (look for simple language for children learning German). Then click **Save descriptions**. **Restore built-in ones** brings back the original texts.
+Under **Settings**, the section **AI review** has a description each for worksheets, exams, solutions and slides. Change them as you like, for example "Achte auf einfache Sprache für Kinder, die Deutsch lernen" (look for simple language for children learning German). Then click **Save descriptions**. **Restore built-in ones** brings back the original texts.
 
 ![Descriptions for the review in the settings](bilder/en/10-beschreibungen.png)
 
 ## Privacy and copyright
 
-- **Only this is sent to the AI:** your description, subject, class, levels, number of tasks or slides, the ticked standards and templates, and fixed rules for the AI. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. The same applies to slides. For a review, it sends the finished worksheet or slides with solutions, the standards, your description of the worksheet and your description of the review. Everything goes to the service you chose.
+- **Only this is sent to the AI:** your description, subject, class, levels, number of tasks or slides, the ticked standards and templates, and fixed rules for the AI. For an exam, also the working time and permitted aids. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. The same applies to slides. For a review, it sends the finished worksheet or slides with solutions, the standards, your description of the worksheet and your description of the review. Everything goes to the service you chose.
 - **The search by meaning sends nothing.** Only the language model is downloaded once, from huggingface.co.
 - **Do not write anything about pupils in the description.** Before you create a worksheet, check under **What is sent?** whether the templates contain names. The app does not remove them.
 - **Copyright:** The app does not check whether you may send a template to an AI. You decide this, for example for pages from a textbook. Only tick what you are allowed to send.
@@ -233,7 +262,7 @@ Under **Settings**, the section **AI review** has a description each for workshe
 
 ## Costs
 
-Loading the curriculum, reading in files, searching, editing and making PDFs are free. Only **Create worksheet** and **Create slides** cost money, one request each, and a [review](#have-it-reviewed-by-the-ai) costs one more. You see the estimated price next to the button first. The price in the picture above is only an example. If tasks or slides are missing from the answer, the app asks at most once more. This costs extra, at worst the same amount again.
+Loading the curriculum, reading in files, searching, editing and making PDFs are free. Only **Create worksheet**, **Create exam** and **Create slides** cost money, one request each, and a [review](#have-it-reviewed-by-the-ai) costs one more. You see the estimated price next to the button first. The price in the picture above is only an example. If tasks or slides are missing from the answer, the app asks at most once more. This costs extra, at worst the same amount again.
 
 If a request could exceed the monthly limit, it is not sent. You can see what you have used under **Settings**. If you send exactly the same request again, you get a free copy of the first worksheet without your changes. If tasks were missing the first time, the request is sent again. For new tasks, change the description a little.
 
@@ -270,6 +299,7 @@ uebung plan faecher                         # codes and versions of all subjects
 uebung plan laden M --fassung V2            # load the mathematics curriculum
 uebung einlesen ~/Documents/Mathe --fach M --klasse 6
 uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
+uebung klassenarbeit "Bruchrechnung" --fach M --klasse 6 --zeit 45 --hilfsmittel "Taschenrechner"
 uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 ```
 
@@ -278,16 +308,18 @@ uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 | `uebung neu … --vorschau` | shows the request, sends nothing |
 | `uebung neu … --frisch` | creates a new worksheet even for the same request |
 | `uebung neu … --standard "3.1.1 (16)" --aufgabe 12` | sets the standard and template yourself |
+| `uebung klassenarbeit … --vorschau` | shows the request for an exam. All options of `uebung neu` work here too. |
 | `uebung folien … --vorschau` | shows the request for slides. `--frisch`, `--standard` and `--aufgabe` work here too. |
-| `uebung neu … --pruefen` | has the result reviewed by the AI afterwards. Also works with `uebung folien` and `uebung los`. |
-| `uebung pruefen FOLDER` | has a finished worksheet or slides reviewed. `--vorschau` only shows the request. |
+| `uebung neu … --pruefen` | has the result reviewed by the AI afterwards. Also works with `uebung klassenarbeit`, `uebung folien` and `uebung los`. |
+| `uebung pruefen FOLDER` | has a finished worksheet, exam or slides reviewed. `--vorschau` only shows the request. |
 | `uebung sammlung brüche` | searches for tasks and shows their numbers |
 | `uebung entfernen FOLDER` | takes files out of the collection without deleting them |
 | `uebung plan suchen "Flächeninhalt" --fach M` | searches for standards |
 | `uebung pdf FOLDER` | makes the PDFs of a worksheet or the files of a slide deck again |
 | `uebung einstellen --sprache en` | shows messages in English. The commands stay German. |
 | `uebung einstellen --suche lokal` | turns on the search by meaning; `--suche wort` turns it off |
-| `uebung einstellen --pruefen` | always has new worksheets and slides reviewed; `--nicht-pruefen` turns this off |
+| `uebung einstellen --pruefen` | always has new worksheets, exams and slides reviewed; `--nicht-pruefen` turns this off |
+| `uebung einstellen --notenschluessel "90, 70, 50, 30, 10"` | sets the grading key for new exams; `""` means no grades |
 | `uebung modelle` | shows AI models with prices |
 | `uebung einstellen --modell NAME` | chooses another model |
 | `uebung einstellen --pruefmodell NAME` | chooses a separate model for the AI review; `--pruefmodell ""` goes back to the same one |
@@ -328,4 +360,4 @@ uebung pdf FOLDER --layout schule           # tries it on a finished worksheet
 uebung einstellen --layout schule           # uses it from now on
 ```
 
-Font, colours, header and arrangement are in `layout.typ`, written in the typesetting language [Typst](https://typst.app/docs). To add a school logo, put it in the same folder and insert it with `#image("logo.png", width: 2cm)`. In the window, you choose the layout under **Settings**. A new layout appears there after you restart the app. Finished PDFs only change when you run `uebung pdf FOLDER`. The layout does not apply to slides. You change their look in PowerPoint.
+Font, colours, header and arrangement are in `layout.typ`, written in the typesetting language [Typst](https://typst.app/docs). To add a school logo, put it in the same folder and insert it with `#image("logo.png", width: 2cm)`. In the window, you choose the layout under **Settings**. A new layout appears there after you restart the app. Finished PDFs only change when you run `uebung pdf FOLDER`. Exams use your layout if it contains `daten.arbeit`, like the built-in one. Otherwise the app uses the built-in one for them, so that no points are missing. The layout does not apply to slides. You change their look in PowerPoint.

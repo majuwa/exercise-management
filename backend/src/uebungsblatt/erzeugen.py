@@ -1,9 +1,9 @@
-"""Vom Wunsch zum Arbeitsblatt oder zu Folien: passende Vorlagen und Standards finden, einmal fragen, prüfen, ablegen."""
+"""Vom Wunsch zu Arbeitsblatt, Klassenarbeit oder Folien: passende Vorlagen und Standards finden, einmal fragen, prüfen, ablegen."""
 
 import hashlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import cache
 from pathlib import Path
@@ -15,8 +15,8 @@ from . import einstellungen as ein
 from . import pruefung as pr
 from .bedeutung import Bedeutung
 from .bildungsplan import finde_standards, lade, nenne_standards, waehle_plan
-from .ki import BLATT, FOLIEN, Antwort, Art, Inhalt, Modell, Zugang, schaetze, schreibe_anfrage
-from .modelle import Bezug, Bildungsplan, Blatt, Fehler, Foliensatz, Niveau, Pruefung
+from .ki import BLATT, FOLIEN, KLASSENARBEIT, Antwort, Art, Inhalt, Modell, Zugang, schaetze, schreibe_anfrage
+from .modelle import Arbeit, Bezug, Bildungsplan, Blatt, Fehler, Foliensatz, Niveau, Pruefung
 from .sammlung import Sammlung, Treffer
 from .texte import geld, txt
 
@@ -125,7 +125,7 @@ def _waehle_modell(zugang: Zugang, id: str) -> Modell:
 
 
 def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau], anzahl: int,
-          vorlagen: int = 3, aufgaben: list[int] | None = None, standards: list[str] | None = None, art: Art = BLATT) -> Vorhaben:
+          vorlagen: int = 3, aufgaben: list[int] | None = None, standards: list[str] | None = None, art: Art = BLATT, minuten: int = 45, hilfsmittel: str = "") -> Vorhaben:
     plaene = lade(e.pfad)
     bezuege: list[Bezug] = []
     plan, fachname = None, fach
@@ -143,7 +143,8 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
     else:
         gewaehlt = waehle_vorlagen(_passende(s, wunsch, klasse, fach, plan), vorlagen)
 
-    inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt])
+    rahmen = Arbeit(minuten=minuten, hilfsmittel=hilfsmittel, schluessel=e.notenschluessel) if art is KLASSENARBEIT else None
+    inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt], rahmen)
     # Fehlt nur das Modell für die Prüfung, soll das Erzeugen trotzdem gehen.
     modell, pruefmodell = _waehle_modell(zugang, e.modell), _finde_modell(zugang, e.pruefmodell)
     anfrage = schreibe_anfrage(inhalt, art)
@@ -190,8 +191,11 @@ def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Erg
     kennung = hashlib.sha256(json.dumps([zugang.anbieter, v.modell.id, v.anfrage]).encode()).hexdigest()
     speicher = ein.datenordner() / "speicher" / f"{kennung}.json"
     if speicher.exists() and not neu:
-        typ = Foliensatz if art is FOLIEN else Blatt
-        return Ergebnis(typ.model_validate_json(speicher.read_text("utf-8")), 0, False, True, 0)
+        werk = (Foliensatz if art is FOLIEN else Blatt).model_validate_json(speicher.read_text("utf-8"))
+        if isinstance(werk, Blatt):
+            # Der Notenschlüssel steht nicht in der Anfrage und kann sich seitdem geändert haben.
+            werk.arbeit = i.arbeit
+        return Ergebnis(werk, 0, False, True, 0)
 
     kosten, geschaetzt = 0.0, False
 
@@ -215,7 +219,7 @@ def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Erg
         if art is FOLIEN and teile and not any(f.art == "aufgaben" for f in teile):
             wunsch += '\nEs fehlt noch eine Folie der Art "aufgaben".'
         try:
-            titel2, weitere = sende(schreibe_anfrage(Inhalt(i.fach, i.klasse, i.niveaus, fehlend, wunsch, i.standards, i.vorlagen), art), fehlend)
+            titel2, weitere = sende(schreibe_anfrage(replace(i, anzahl=fehlend, wunsch=wunsch), art), fehlend)
             titel = titel or titel2
             # Nachgelieferte Folien kommen vor die Zusammenfassung am Schluss.
             ende = len(teile) - 1 if art is FOLIEN and teile and teile[-1].art == "merke" else len(teile)
@@ -227,7 +231,7 @@ def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Erg
         raise Fehler(txt("Das Modell hat zweimal keine brauchbaren Aufgaben geliefert. Ein anderes Modell oder ein klarerer Wunsch hilft meist."))
     angaben = {"titel": titel or teile[0].titel, "fach": i.fach, "klasse": i.klasse, "niveaus": i.niveaus, "wunsch": i.wunsch, "standards": i.standards,
                "vorlagen": [f"{t.pfad.name}: {t.titel}" for t in v.vorlagen], "erstellt": datetime.now().astimezone().isoformat(timespec="seconds")}
-    werk = Foliensatz(**angaben, folien=teile) if art is FOLIEN else Blatt(**angaben, aufgaben=teile)
+    werk = Foliensatz(**angaben, folien=teile) if art is FOLIEN else Blatt(**angaben, aufgaben=teile, arbeit=i.arbeit)
     fehlend = fehlen()
     if not fehlend:
         ein.schreibe_json(speicher, werk.model_dump())
@@ -264,15 +268,26 @@ def lies_werk(ordner: Path) -> Blatt | Foliensatz:
     return lies_folien(ordner / FOLIENDATEI) if (ordner / FOLIENDATEI).is_file() else lies_blatt(ordner / BLATTDATEI)
 
 
+def art_von(ordner: Path) -> Art:
+    """Was in einem Ordner liegt. Eine unlesbare Datei gilt als Arbeitsblatt; das Öffnen meldet dann den Fehler."""
+    if (ordner / FOLIENDATEI).is_file():
+        return FOLIEN
+    try:
+        return KLASSENARBEIT if json.loads((ordner / BLATTDATEI).read_text("utf-8")).get("arbeit") else BLATT
+    except (OSError, ValueError, AttributeError):
+        return BLATT
+
+
 def fertige(unterricht: Path) -> list[Path]:
-    """Ordner aller Arbeitsblätter und Folien, neueste zuerst."""
+    """Ordner aller Arbeitsblätter, Klassenarbeiten und Folien, neueste zuerst."""
     dateien = [p for name in (BLATTDATEI, FOLIENDATEI) for p in (unterricht / "material").glob(f"*/{name}")]
     return [p.parent for p in sorted(dateien, key=lambda p: p.stat().st_mtime, reverse=True)]
 
 
 def lege_ab(b: Blatt | Foliensatz, unterricht: Path) -> Path:
     """Neuer Ordner je Arbeitsblatt oder Foliensatz; vorhandene werden nie überschrieben."""
-    name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|$\x00-\x1f]', " ", b.titel)).strip(" .")[:80] or "Arbeitsblatt"
+    titel = f"Klassenarbeit {b.titel}" if isinstance(b, Blatt) and b.arbeit else b.titel
+    name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|$\x00-\x1f]', " ", titel)).strip(" .")[:80] or "Arbeitsblatt"
     for n in range(1, 1000):
         ordner = unterricht / "material" / (name if n == 1 else f"{name} ({n})")
         try:

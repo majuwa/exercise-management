@@ -2,9 +2,9 @@
 
 **Deutsch** · [English](user-guide.md)
 
-Mit „Übungsblatt“ erstellst du neue Arbeitsblätter aus deinen vorhandenen Arbeitsblättern und dem Bildungsplan Baden-Württemberg. Du beschreibst, was entstehen soll, und bekommst je ein PDF für die Niveaus G, M und E und ein PDF mit allen Lösungen. Auf demselben Weg entstehen [Folien](#folien-erstellen) für eine Stunde, als PowerPoint und PDF.
+Mit „Übungsblatt“ erstellst du neue Arbeitsblätter aus deinen vorhandenen Arbeitsblättern und dem Bildungsplan Baden-Württemberg. Du beschreibst, was entstehen soll, und bekommst je ein PDF für die Niveaus G, M und E und ein PDF mit allen Lösungen. Auf demselben Weg entstehen [Klassenarbeiten](#eine-klassenarbeit-erstellen) mit Punkten und Notenschlüssel und [Folien](#folien-erstellen) für eine Stunde, als PowerPoint und PDF.
 
-**Inhalt:** [Überblick](#überblick) · [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Folien erstellen](#folien-erstellen) · [KI-Prüfung](#von-der-ki-prüfen-lassen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)
+**Inhalt:** [Überblick](#überblick) · [Das brauchst du](#das-brauchst-du) · [Installieren](#installieren) · [Einmal einrichten](#einmal-einrichten) · [Ein Arbeitsblatt erstellen](#ein-arbeitsblatt-erstellen) · [Eine Klassenarbeit erstellen](#eine-klassenarbeit-erstellen) · [Folien erstellen](#folien-erstellen) · [KI-Prüfung](#von-der-ki-prüfen-lassen) · [Datenschutz und Urheberrecht](#datenschutz-und-urheberrecht) · [Kosten](#kosten) · [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt) · [Für Fortgeschrittene](#für-fortgeschrittene)
 
 > **Prüfe jedes Blatt vor dem Einsatz.** Die Aufgaben und Lösungen schreibt eine KI, und sie macht Fehler. Die App rechnet nur einfache Rechenaufgaben selbst nach.
 >
@@ -174,6 +174,33 @@ Klicke auf **Ordner mit PDFs öffnen**. Dort liegt für jedes gewählte Niveau e
 
 Frühere Blätter findest du in der App links unter **Arbeitsblätter** und im Finder in deinem Benutzerordner unter `Unterricht/material/`.
 
+## Eine Klassenarbeit erstellen
+
+1. Klicke auf **Neues Blatt** und oben auf **Klassenarbeit**.
+2. Beschreibe, was geprüft wird, und wähle Fach, Klasse, Zahl der Aufgaben und Niveaus. Gib dazu die Arbeitszeit und die erlaubten **Hilfsmittel** an, zum Beispiel „Taschenrechner“. Leer heißt: keine.
+3. Klicke auf **Passendes suchen** und prüfe die Auswahl und den Preis wie beim [Arbeitsblatt](#2-auswahl-prüfen).
+4. Klicke auf **Klassenarbeit erzeugen**.
+
+![Angaben für eine Klassenarbeit](bilder/12-klassenarbeit-wunsch.png)
+
+Wie beim Arbeitsblatt entsteht ein PDF je Niveau und eines mit allen Lösungen. Dazu kommen:
+
+- **Auf der Arbeit:** Arbeitszeit, Hilfsmittel, die Punkte jeder Aufgabe und Teilaufgabe und Platz für Punkte und Note.
+- **Bei den Lösungen:** wofür es die Punkte gibt und der Notenschlüssel, umgerechnet in Punkte.
+
+![Fertige Klassenarbeit mit Vorschau](bilder/13-klassenarbeit.png)
+
+Oben steht, wie viele Punkte es auf jedem Niveau gibt. Die KI soll sie gleich verteilen und die Arbeitszeit beachten. Ob das gelungen ist, prüfst du selbst, am besten rechnest du die Arbeit einmal durch.
+
+- Mit dem Stift neben einer Aufgabe änderst du auch die Punkte und den Text, wofür es sie gibt. Punkte sind ganze Zahlen. Summen und Notenschlüssel rechnet die App neu aus.
+- **Angaben ändern** öffnet Titel, Arbeitszeit, Hilfsmittel und Notenschlüssel dieser Arbeit.
+
+### Notenschlüssel
+
+Der Notenschlüssel besteht aus fünf Zahlen: ab so viel Prozent der Punkte gibt es die Noten 1 bis 5. Voreingestellt ist 90, 70, 50, 30, 10. Das ist nur ein Vorschlag. Trage unter **Einstellungen** bei **Notenschlüssel für neue Klassenarbeiten** den Schlüssel deiner Schule ein und klicke auf **Speichern**. Lässt du das Feld leer, entstehen Arbeiten nur mit Punkten, ohne Feld für die Note. Die App rundet die Grenzen auf halbe Punkte auf.
+
+Derselbe Schlüssel gilt für G, M und E. Eine Note gilt also immer für das Niveau, auf dem die Arbeit geschrieben wurde.
+
 ## Folien erstellen
 
 1. Klicke auf **Neues Blatt** und oben auf **Folien**.
@@ -197,7 +224,7 @@ Wie alles, was die KI schreibt, musst du auch die Folien vor dem Einsatz prüfen
 
 ## Von der KI prüfen lassen
 
-Bei der Prüfung sucht die KI Fehler in einem Arbeitsblatt oder in Folien. Sie löst die Aufgaben selbst und vergleicht ihre Ergebnisse mit den Lösungen, auch bei Textaufgaben. Ein [anderes Modell](#5-ki-modell-wählen-freiwillig) als beim Erzeugen kann Fehler finden, die das erste übersieht. Eine Prüfung kostet eine weitere Anfrage. Es gibt zwei Wege:
+Bei der Prüfung sucht die KI Fehler in einem Arbeitsblatt, einer Klassenarbeit oder in Folien. Sie löst die Aufgaben selbst und vergleicht ihre Ergebnisse mit den Lösungen, auch bei Textaufgaben. Ein [anderes Modell](#5-ki-modell-wählen-freiwillig) als beim Erzeugen kann Fehler finden, die das erste übersieht. Eine Prüfung kostet eine weitere Anfrage. Es gibt zwei Wege:
 
 - **Gleich nach dem Erzeugen:** Kreuze vorher **Danach von der KI prüfen lassen** an.
 - **Später:** Öffne das fertige Blatt oder die Folien und klicke auf **Prüfen lassen**. Die App zeigt den Preis und was gesendet wird. Klicke auf **Prüfung starten**. Nach Änderungen kannst du **Noch einmal prüfen** wählen.
@@ -214,13 +241,13 @@ Jeder Hinweis nennt die Stelle und das Problem. Es ändert sich nichts, bis du e
 
 ### Festlegen, worauf die KI achtet
 
-Unter **Einstellungen** steht im Abschnitt **KI-Prüfung** je eine Beschreibung für Arbeitsblätter, Lösungen und Folien. Ändere sie, wie du möchtest, zum Beispiel „Achte auf einfache Sprache für Kinder, die Deutsch lernen“. Klicke dann auf **Beschreibungen speichern**. **Mitgelieferte wiederherstellen** holt die ursprünglichen Texte zurück.
+Unter **Einstellungen** steht im Abschnitt **KI-Prüfung** je eine Beschreibung für Arbeitsblätter, Klassenarbeiten, Lösungen und Folien. Ändere sie, wie du möchtest, zum Beispiel „Achte auf einfache Sprache für Kinder, die Deutsch lernen“. Klicke dann auf **Beschreibungen speichern**. **Mitgelieferte wiederherstellen** holt die ursprünglichen Texte zurück.
 
 ![Beschreibungen für die Prüfung in den Einstellungen](bilder/10-beschreibungen.png)
 
 ## Datenschutz und Urheberrecht
 
-- **An die KI gehen nur:** dein Wunsch, Fach, Klasse, Niveaus, Zahl der Aufgaben oder Folien, die angekreuzten Standards und Vorlagen und feste Regeln für die KI. Fragt die App wegen fehlender Aufgaben noch einmal nach, sendet sie auch die Titel der schon fertigen Aufgaben. Bei Folien ist es genauso. Für eine Prüfung sendet sie das fertige Blatt oder die Folien mit Lösungen, die Standards, deinen Wunsch und deine Beschreibung der Prüfung. Alles geht an den Dienst, den du gewählt hast.
+- **An die KI gehen nur:** dein Wunsch, Fach, Klasse, Niveaus, Zahl der Aufgaben oder Folien, die angekreuzten Standards und Vorlagen und feste Regeln für die KI, bei einer Klassenarbeit auch Arbeitszeit und Hilfsmittel. Fragt die App wegen fehlender Aufgaben noch einmal nach, sendet sie auch die Titel der schon fertigen Aufgaben. Bei Folien ist es genauso. Für eine Prüfung sendet sie das fertige Blatt oder die Folien mit Lösungen, die Standards, deinen Wunsch und deine Beschreibung der Prüfung. Alles geht an den Dienst, den du gewählt hast.
 - **Die Suche nach Bedeutung sendet nichts.** Nur das Sprachmodell wird einmal von huggingface.co geladen.
 - **Schreibe nichts über Schülerinnen und Schüler in den Wunsch.** Sieh vor dem Erzeugen unter **Was wird gesendet?** nach, ob in den Vorlagen Namen stehen. Die App entfernt sie nicht.
 - **Urheberrecht:** Die App prüft nicht, ob du eine Vorlage an eine KI senden darfst. Das entscheidest du, zum Beispiel bei Seiten aus einem Schulbuch. Kreuze nur an, was du senden darfst.
@@ -229,7 +256,7 @@ Unter **Einstellungen** steht im Abschnitt **KI-Prüfung** je eine Beschreibung 
 
 ## Kosten
 
-Bildungsplan, Einlesen, Suchen, Bearbeiten und PDFs kosten nichts. Nur **Arbeitsblatt erzeugen** und **Folien erzeugen** kosten Geld, je eine Anfrage, und eine [Prüfung](#von-der-ki-prüfen-lassen) kostet eine weitere. Den geschätzten Preis siehst du vorher neben dem Knopf. Der Preis im Bild oben ist nur ein Beispiel. Fehlen in der Antwort Aufgaben oder Folien, fragt die App höchstens einmal nach. Das kostet zusätzlich, im ungünstigsten Fall noch einmal so viel.
+Bildungsplan, Einlesen, Suchen, Bearbeiten und PDFs kosten nichts. Nur **Arbeitsblatt erzeugen**, **Klassenarbeit erzeugen** und **Folien erzeugen** kosten Geld, je eine Anfrage, und eine [Prüfung](#von-der-ki-prüfen-lassen) kostet eine weitere. Den geschätzten Preis siehst du vorher neben dem Knopf. Der Preis im Bild oben ist nur ein Beispiel. Fehlen in der Antwort Aufgaben oder Folien, fragt die App höchstens einmal nach. Das kostet zusätzlich, im ungünstigsten Fall noch einmal so viel.
 
 Könnte eine Anfrage die Monatsgrenze überschreiten, wird sie nicht gesendet. Den Verbrauch siehst du unter **Einstellungen**. Schickst du genau dieselbe Anfrage noch einmal, bekommst du kostenlos eine Kopie des ersten Blatts ohne deine Änderungen. Hatten beim ersten Mal Aufgaben gefehlt, wird neu gesendet. Für neue Aufgaben ändere den Wunsch ein wenig.
 
@@ -266,6 +293,7 @@ uebung plan faecher                         # Kürzel und Fassungen aller Fäche
 uebung plan laden M --fassung V2            # Bildungsplan Mathematik laden
 uebung einlesen ~/Documents/Mathe --fach M --klasse 6
 uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
+uebung klassenarbeit "Bruchrechnung" --fach M --klasse 6 --zeit 45 --hilfsmittel "Taschenrechner"
 uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 ```
 
@@ -274,16 +302,18 @@ uebung folien "Brüche addieren" --fach M --klasse 6 --anzahl 8
 | `uebung neu … --vorschau` | zeigt die Anfrage, sendet nichts |
 | `uebung neu … --frisch` | erzeugt auch bei gleicher Anfrage ein neues Blatt |
 | `uebung neu … --standard "3.1.1 (16)" --aufgabe 12` | bestimmt Standard und Vorlage selbst |
+| `uebung klassenarbeit … --vorschau` | zeigt die Anfrage für eine Klassenarbeit. Alle Angaben von `uebung neu` gehen hier auch. |
 | `uebung folien … --vorschau` | zeigt die Anfrage für Folien. `--frisch`, `--standard` und `--aufgabe` gehen hier auch. |
-| `uebung neu … --pruefen` | lässt das Ergebnis danach von der KI prüfen. Geht auch bei `uebung folien` und `uebung los`. |
-| `uebung pruefen ORDNER` | lässt ein fertiges Blatt oder Folien prüfen. `--vorschau` zeigt nur die Anfrage. |
+| `uebung neu … --pruefen` | lässt das Ergebnis danach von der KI prüfen. Geht auch bei `uebung klassenarbeit`, `uebung folien` und `uebung los`. |
+| `uebung pruefen ORDNER` | lässt ein fertiges Blatt, eine Klassenarbeit oder Folien prüfen. `--vorschau` zeigt nur die Anfrage. |
 | `uebung sammlung brüche` | sucht Aufgaben und zeigt ihre Nummern |
 | `uebung entfernen ORDNER` | nimmt Dateien aus der Sammlung, löscht sie aber nicht |
 | `uebung plan suchen "Flächeninhalt" --fach M` | sucht Standards |
 | `uebung pdf ORDNER` | erstellt die PDFs eines Blatts oder die Dateien der Folien neu |
 | `uebung einstellen --sprache en` | zeigt Meldungen auf Englisch |
 | `uebung einstellen --suche lokal` | schaltet die Suche nach Bedeutung ein, `--suche wort` wieder aus |
-| `uebung einstellen --pruefen` | lässt neue Arbeitsblätter und Folien immer prüfen, `--nicht-pruefen` schaltet das aus |
+| `uebung einstellen --pruefen` | lässt neue Arbeitsblätter, Klassenarbeiten und Folien immer prüfen, `--nicht-pruefen` schaltet das aus |
+| `uebung einstellen --notenschluessel "90, 70, 50, 30, 10"` | setzt den Notenschlüssel für neue Klassenarbeiten, `""` heißt ohne Noten |
 | `uebung modelle` | zeigt KI-Modelle mit Preis |
 | `uebung einstellen --modell NAME` | wählt ein anderes Modell |
 | `uebung einstellen --pruefmodell NAME` | wählt ein eigenes Modell für die KI-Prüfung, `--pruefmodell ""` nimmt wieder dasselbe |
@@ -324,4 +354,4 @@ uebung pdf ORDNER --layout schule           # probiert es an einem fertigen Blat
 uebung einstellen --layout schule           # gilt ab jetzt immer
 ```
 
-Schrift, Farben, Kopfzeile und Aufteilung stehen in `layout.typ`, geschrieben in der Satzsprache [Typst](https://typst.app/docs). Ein Schullogo legst du in denselben Ordner und fügst es mit `#image("logo.png", width: 2cm)` ein. Im Fenster wählst du das Layout unter **Einstellungen**. Ein neues Layout erscheint dort nach einem Neustart der App. Fertige PDFs ändern sich erst mit `uebung pdf ORDNER`. Für Folien gilt das Layout nicht. Ihr Aussehen änderst du in PowerPoint.
+Schrift, Farben, Kopfzeile und Aufteilung stehen in `layout.typ`, geschrieben in der Satzsprache [Typst](https://typst.app/docs). Ein Schullogo legst du in denselben Ordner und fügst es mit `#image("logo.png", width: 2cm)` ein. Im Fenster wählst du das Layout unter **Einstellungen**. Ein neues Layout erscheint dort nach einem Neustart der App. Fertige PDFs ändern sich erst mit `uebung pdf ORDNER`. Klassenarbeiten benutzen dein Layout, wenn darin `daten.arbeit` vorkommt, wie im mitgelieferten. Sonst nimmt die App dafür das mitgelieferte, damit keine Punkte fehlen. Für Folien gilt das Layout nicht. Ihr Aussehen änderst du in PowerPoint.

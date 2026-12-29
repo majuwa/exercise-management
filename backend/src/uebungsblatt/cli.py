@@ -12,7 +12,8 @@ from pydantic import ValidationError
 from . import auftrag, bildungsplan, dienst, erzeugen, pruefung, satz
 from . import einstellungen as ein
 from . import folien as folienseiten
-from .ki import FOLIEN, Zugang
+from .arbeit import lies_schluessel, punktezeile, zeige_schluessel
+from .ki import FOLIEN, KLASSENARBEIT, Zugang
 from .modelle import NIVEAUS, Anbieter, Blatt, Fehler, Foliensatz
 from .praesentation import klartext
 from .texte import geld, lesebericht, pruefpreis, setze_sprache, txt
@@ -191,11 +192,11 @@ def _zeige_befunde(werk: Blatt | Foliensatz) -> None:
 @app.command()
 @meldet
 def pruefen(
-    ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts oder von Folien")],
+    ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts, einer Klassenarbeit oder von Folien")],
     vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")] = False,
     ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
 ):
-    """Ein fertiges Arbeitsblatt oder Folien samt Lösungen von der KI prüfen lassen."""
+    """Arbeitsblatt, Klassenarbeit oder Folien samt Lösungen von der KI prüfen lassen."""
     e = ein.lade()
     werk = erzeugen.lies_werk(ordner)
     zugang = dienst.zugang(e, mit_schluessel=not vorschau)
@@ -210,6 +211,36 @@ def pruefen(
     p, kosten, geschaetzt = dienst.pruefe(e, ordner, zugang, v, frisch=True)
     typer.echo(txt("Kosten: {etwa}{kosten}", etwa=txt("etwa ") if geschaetzt else "", kosten=geld(kosten)))
     _zeige_befunde(werk.model_copy(update={"pruefung": p}))
+
+
+@app.command()
+@meldet
+def klassenarbeit(
+    wunsch: Annotated[str, typer.Argument(help="Was wird geprüft? Bitte keine Angaben über Schülerinnen und Schüler.")],
+    fach: Fach,
+    klasse: Klasse = "",
+    niveaus: Annotated[str, typer.Option("--niveau", "-n", help="z. B. GME oder G")] = "GME",
+    anzahl: Annotated[int, typer.Option("--anzahl", "-a", min=1, max=10)] = 5,
+    zeit: Annotated[int, typer.Option("--zeit", "-z", min=10, max=240, help="Arbeitszeit in Minuten")] = 45,
+    hilfsmittel: Annotated[str, typer.Option(help="erlaubte Hilfsmittel, z. B. Taschenrechner; leer heißt keine")] = "",
+    vorlagen: Annotated[int, typer.Option(min=0, max=10, help="höchstens so viele Aufgaben automatisch als Vorlage verwenden")] = 3,
+    aufgabe: Annotated[list[int] | None, typer.Option(help="bestimmte Aufgabe aus der Sammlung verwenden (Nummer, mehrfach möglich)")] = None,
+    standard: Annotated[list[str] | None, typer.Option(help="bestimmten Standard verwenden, z. B. \"3.1.1 (16)\" (mehrfach möglich)")] = None,
+    layout: Annotated[str | None, typer.Option("--layout", "-l")] = None,
+    vorschau: Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")] = False,
+    ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
+    frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
+    pruefen: Pruefen = None,
+):
+    """Eine Klassenarbeit mit Punkten und Notenschlüssel erzeugen."""
+    e = ein.lade()
+    a = _auftrag(wunsch=wunsch, niveau=niveaus)
+    dienst.pruefe_layout(e, layout or e.layout)
+    zugang = dienst.zugang(e, mit_schluessel=not vorschau)
+    v = erzeugen.plane(e, zugang, a.wunsch, fach=fach, klasse=klasse, niveaus=auftrag.lies_niveaus(a.niveau), anzahl=anzahl, vorlagen=vorlagen,
+                       aufgaben=aufgabe or None, standards=standard or None, art=KLASSENARBEIT, minuten=zeit, hilfsmittel=hilfsmittel)
+    if erg := _frage_und_erstelle(e, v, zugang, layout, vorschau, ja, frisch, pruefen):
+        _pruefhinweis(erg.werk)
 
 
 @app.command()
@@ -289,6 +320,8 @@ def vorbereiten(ordner: Annotated[Path, typer.Argument()] = Path(".")):
 
 
 def _pruefhinweis(b: Blatt) -> None:
+    if b.arbeit:
+        typer.echo(punktezeile(b))
     for f in satz.falsche_ergebnisse(b):
         typer.secho(txt("Ergebnis stimmt nicht: {f}", f=f), fg="red")
     typer.echo(txt("Bitte alle Aufgaben und Lösungen vor dem Einsatz prüfen. Ändern: blatt.json bearbeiten, dann „uebung pdf ORDNER“."))
@@ -302,7 +335,7 @@ def _folienhinweis(s: Foliensatz) -> None:
 
 @app.command()
 @meldet
-def pdf(ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts oder von Folien")], layout: Annotated[str | None, typer.Option("--layout", "-l")] = None):
+def pdf(ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts, einer Klassenarbeit oder von Folien")], layout: Annotated[str | None, typer.Option("--layout", "-l")] = None):
     """PDFs neu setzen, zum Beispiel nach Änderungen oder mit einem anderen Layout. Kostet nichts."""
     e = ein.lade()
     if (ordner / erzeugen.FOLIENDATEI).is_file():
@@ -412,9 +445,10 @@ def einstellen(
     pruefmodell: Annotated[str | None, typer.Option(help="Modell für die KI-Prüfung beim gewählten Anbieter; \"\" nimmt dasselbe wie zum Erzeugen")] = None,
     limit: Annotated[float | None, typer.Option(min=0, help="höchstens so viele US-Dollar im Monat")] = None,
     layout: Annotated[str | None, typer.Option()] = None,
+    notenschluessel: Annotated[str | None, typer.Option(help="ab so viel Prozent gibt es in neuen Klassenarbeiten die Noten 1 bis 5, z. B. \"90, 70, 50, 30, 10\"; \"\" heißt ohne Noten")] = None,
     sprache: Annotated[Literal["de", "en"] | None, typer.Option(help="Sprache der App: de oder en")] = None,
     suche: Annotated[Literal["wort", "lokal"] | None, typer.Option(help="wort: nur gleiche Wörter; lokal: auch nach Bedeutung, mit einem Sprachmodell auf diesem Computer (lädt einmal etwa 210 MB)")] = None,
-    pruefen: Annotated[bool | None, typer.Option("--pruefen/--nicht-pruefen", help="neue Arbeitsblätter und Folien immer von der KI prüfen lassen")] = None,
+    pruefen: Annotated[bool | None, typer.Option("--pruefen/--nicht-pruefen", help="neue Arbeitsblätter, Klassenarbeiten und Folien immer von der KI prüfen lassen")] = None,
 ):
     """Einstellungen zeigen oder ändern."""
     e = ein.lade()
@@ -431,6 +465,8 @@ def einstellen(
     if layout:
         dienst.pruefe_layout(e, layout)
         e.layout = layout
+    if notenschluessel is not None:
+        e.notenschluessel = lies_schluessel(notenschluessel)
     if sprache:
         e.sprache = sprache
         setze_sprache(sprache)
@@ -441,4 +477,4 @@ def einstellen(
         e = dienst.stelle_suche_ein(e, suche, _zeige_fortschritt)
         _zeige_fortschritt("")
     summe, anfragen = ein.kosten_monat()
-    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nSuche:    {suche}\nPrüfung:  {pruefen}, Modell {pruefmodell}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, suche=e.suche, pruefen=txt("an") if e.pruefen else txt("aus"), pruefmodell=e.pruefmodell, limit=e.limit, kosten=geld(summe), anfragen=anfragen))
+    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nNoten:    {noten}\nSuche:    {suche}\nPrüfung:  {pruefen}, Modell {pruefmodell}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, noten=txt("ab {werte} Prozent", werte=zeige_schluessel(e.notenschluessel)) if e.notenschluessel else txt("keine"), suche=e.suche, pruefen=txt("an") if e.pruefen else txt("aus"), pruefmodell=e.pruefmodell, limit=e.limit, kosten=geld(summe), anfragen=anfragen))

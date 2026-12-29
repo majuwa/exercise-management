@@ -6,7 +6,7 @@ from pathlib import Path
 from . import bildungsplan, erzeugen, praesentation, pruefung, satz
 from . import einstellungen as ein
 from .bedeutung import Fortschritt, still
-from .ki import BLATT, Zugang, schaetze
+from .ki import BLATT, FOLIEN, Zugang, schaetze
 from .modelle import NIVEAUS, Bildungsplan, Blatt, Fehler, Foliensatz, Pruefung
 from .sammlung import Bericht
 from .texte import txt
@@ -31,10 +31,10 @@ def pruefe_layout(e: ein.Einstellungen, layout: str) -> None:
 
 
 def erstelle(e: ein.Einstellungen, v: erzeugen.Vorhaben, z: Zugang, layout: str | None = None, frisch: bool = False, pruefen: bool = False) -> tuple[erzeugen.Ergebnis, Path]:
-    """Erzeugt Arbeitsblatt oder Folien, legt sie ab, schreibt die fertigen Dateien und lässt sie, wenn gewünscht, von der KI prüfen."""
+    """Erzeugt Arbeitsblatt, Klassenarbeit oder Folien, legt sie ab, schreibt die fertigen Dateien und lässt sie, wenn gewünscht, von der KI prüfen."""
     layout = layout or e.layout
     # Vor dem Senden prüfen, damit ein fehlendes Layout kein Geld kostet. Folien benutzen keines.
-    if v.art is BLATT:
+    if v.art is not FOLIEN:
         pruefe_layout(e, layout)
     erg = erzeugen.erzeuge(v, z, e.limit, frisch)
     ordner = erzeugen.lege_ab(erg.werk, e.pfad)

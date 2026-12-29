@@ -50,6 +50,9 @@ class Bildungsplan(BaseModel):
 class Item(BaseModel):
     f: str
     l: str
+    # Nur bei Klassenarbeiten: Punkte und wofür es sie gibt
+    p: int = Field(0, ge=0, le=100)
+    b: str = ""
 
     @field_validator("f", "l")
     @classmethod
@@ -99,6 +102,15 @@ class Bezug(BaseModel):
     texte: dict[Niveau, str]
 
 
+class Arbeit(BaseModel):
+    """Was eine Klassenarbeit über ein Arbeitsblatt hinaus hat. Die Punkte stehen bei den Teilaufgaben."""
+
+    minuten: int = Field(45, ge=10, le=240)
+    hilfsmittel: str = ""
+    # Ab so viel Prozent der Punkte gibt es die Noten 1 bis 5. Leer heißt: ohne Noten.
+    schluessel: list[int] = []
+
+
 class Blatt(BaseModel):
     titel: str
     fach: str
@@ -109,6 +121,8 @@ class Blatt(BaseModel):
     vorlagen: list[str] = []
     aufgaben: list[Aufgabe]
     erstellt: str
+    # None bei einem gewöhnlichen Arbeitsblatt
+    arbeit: Arbeit | None = None
     pruefung: Pruefung | None = None
 
 

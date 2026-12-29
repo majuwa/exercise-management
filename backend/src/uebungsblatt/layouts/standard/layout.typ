@@ -1,4 +1,4 @@
-// Layout für Arbeitsblätter. Alles hier darf geändert werden.
+// Layout für Arbeitsblätter und Klassenarbeiten. Alles hier darf geändert werden.
 // Bilder wie ein Schullogo einfach in diesen Ordner legen: #image("logo.png", width: 2cm)
 
 #import "bausteine.typ": inhalt, linien, lies-daten
@@ -7,7 +7,13 @@
 #let farbe = rgb("#1d4a3a")
 #let niveau-namen = (G: "Niveau G", M: "Niveau M", E: "Niveau E")
 
-#set document(title: daten.titel)
+// None bei einem Arbeitsblatt. Sonst Arbeitszeit, Hilfsmittel und ob es Noten gibt.
+#let arbeit = daten.arbeit
+#let titel = if arbeit != none { "Klassenarbeit: " } + daten.titel
+#let grau = luma(90)
+#let bp(zahl) = [#zahl #if zahl == 1 [Punkt] else [Punkte]]
+
+#set document(title: titel)
 #set text(font: ("Helvetica Neue", "Arial", "Liberation Sans", "Libertinus Serif"), size: 12pt, lang: "de", hyphenate: false)
 #set par(leading: 0.75em)
 
@@ -24,17 +30,32 @@
   )
   counter(page).update(1)
 
-  text(17pt, weight: "bold", fill: farbe, daten.titel + if daten.loesungen { " – Lösungen" })
+  text(17pt, weight: "bold", fill: farbe, titel + if daten.loesungen { " – Lösungen" })
   if not daten.loesungen {
     v(2pt)
     grid(columns: (3fr, 1.3fr), column-gutter: 16pt,
       [Name: #box(width: 1fr, line(length: 100%, stroke: 0.5pt))],
       [Datum: #box(width: 1fr, line(length: 100%, stroke: 0.5pt))])
-  }
+    if arbeit != none {
+      v(4pt)
+      block(width: 100%, stroke: 0.6pt + farbe, radius: 2pt, inset: 9pt, grid(columns: (1fr, auto), column-gutter: 16pt, align: (left + horizon, right + horizon),
+        [Arbeitszeit: #arbeit.minuten Minuten #linebreak() Hilfsmittel: #arbeit.hilfsmittel],
+        [Punkte: #box(width: 1.2cm, line(length: 100%, stroke: 0.5pt)) von #blatt.punkte #if arbeit.noten [#h(12pt) Note: #box(width: 1.2cm, line(length: 100%, stroke: 0.5pt))]]))
+    }
+  } else if arbeit != none and arbeit.noten {
+    v(2pt)
+    block(breakable: false, {
+      [Notenschlüssel (#bp(blatt.punkte))]
+      v(-4pt)
+      table(columns: (auto,) + (1fr,) * 6, align: center, stroke: 0.5pt + luma(160), inset: 6pt,
+        [Note], ..range(1, 7).map(n => strong(str(n))),
+        [ab Punkten], ..blatt.grenzen, [darunter])
+    })
+  } else if arbeit != none { v(2pt); [Insgesamt #bp(blatt.punkte)] }
   v(8pt)
 
   for (nr, a) in blatt.aufgaben.enumerate(start: 1) {
-    block(above: 20pt, below: 9pt, sticky: true, text(13pt, weight: "bold")[Aufgabe #nr: #inhalt(a.titel)])
+    block(above: 20pt, below: 9pt, sticky: true, text(13pt, weight: "bold")[Aufgabe #nr: #inhalt(a.titel) #if arbeit != none { h(1fr); text(10pt, weight: "regular", fill: grau, if daten.loesungen { bp(a.punkte) } else [\_\_\_ / #bp(a.punkte)]) }])
     if not daten.loesungen {
       if a.auftrag.len() > 0 { block(sticky: true, inhalt(a.auftrag)) }
       if a.zusatz.len() > 0 { block(sticky: true, inhalt(a.zusatz)) }
@@ -45,8 +66,13 @@
       if daten.loesungen {
         inhalt(item.loesung)
         if item.geprueft == false { text(9pt, fill: red.darken(20%))[ #h(4pt) Bitte prüfen: Ergebnis stimmt nicht.] }
+        if arbeit != none {
+          text(9pt, fill: grau)[ #h(4pt) (#item.punkte P.#if item.bewertung.len() > 0 [: #inhalt(item.bewertung)])]
+        }
       } else {
         inhalt(item.frage)
+        // Bei nur einer Teilaufgabe stehen die Punkte schon neben dem Titel.
+        if arbeit != none and a.items.len() > 1 { text(9pt, fill: grau)[ #h(4pt) (#item.punkte P.)] }
         linien(a.zeilen)
       }
     }))
