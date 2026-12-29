@@ -24,7 +24,7 @@
     margin: (x: 2cm, top: 2.4cm, bottom: 2cm),
     header: [
       #set text(9pt)
-      #daten.fach#if daten.klasse != "" [ · Klasse #daten.klasse] #h(1fr) #niveau-namen.at(blatt.niveau)
+      #daten.fach#if daten.klasse != "" [ · Klasse #daten.klasse] #h(1fr) #niveau-namen.at(blatt.niveau)#if daten.gruppe != "" [ · *Gruppe #daten.gruppe*]
       #v(-6pt) #line(length: 100%, stroke: 0.6pt + farbe)
     ],
     footer: context align(center, text(8pt, counter(page).display())),
@@ -79,6 +79,20 @@
       }
     }))
     grid(columns: if a.kurz { (1fr, 1fr) } else { (1fr,) }, column-gutter: 1cm, row-gutter: 16pt, ..teile)
+  }
+  if not daten.loesungen and daten.woerter.len() > 0 {
+    v(14pt)
+    block(sticky: true, text(13pt, weight: "bold")[Wörter])
+    table(columns: (auto, 1fr), stroke: 0.5pt + luma(160), inset: 6pt, ..daten.woerter.map(w => (strong(w.wort), inhalt(w.erklaerung))).flatten())
+  }
+  if not daten.loesungen and daten.checkliste.len() > 0 {
+    v(14pt)
+    block(breakable: false, {
+      text(13pt, weight: "bold")[Checkliste]
+      v(2pt)
+      table(columns: (1fr, 2cm, 2.8cm), stroke: 0.5pt + luma(160), inset: 6pt, align: (left, center + horizon, center + horizon),
+        [], [sicher], [noch üben], ..daten.checkliste.map(z => (inhalt(z), [☐], [☐])).flatten())
+    })
   }
   if i < daten.blaetter.len() - 1 { pagebreak() }
 }

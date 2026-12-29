@@ -8,4 +8,4 @@
 - The result is stored as its own sheet in a new folder.
 - Tasks are matched by `nr`. Numbers, formulas and gap counts are compared in every rewritten field; on a difference the original field is kept and reported.
 - For language subjects the teacher is warned that the wording may be what is tested.
-- Same cache key and size estimate as versions, with an allowance for the word list.
+- Same size estimate and partial cache as versions, with an allowance for the word list.

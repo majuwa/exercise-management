@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 import typer
 from pydantic import ValidationError
 
-from . import auftrag, bildungsplan, dienst, erzeugen, pruefung, satz
+from . import ableiten, auftrag, bildungsplan, dienst, erzeugen, pruefung, satz
 from . import einstellungen as ein
 from . import folien as folienseiten
 from .arbeit import lies_schluessel, punktezeile, zeige_schluessel
@@ -348,6 +348,59 @@ def bild(
     """Ein Bild bei einer Aufgabe einfügen oder entfernen. Kostet nichts."""
     dienst.setze_bild(ein.lade(), ordner, aufgabe, datei)
     typer.echo(txt("Gespeichert und PDFs neu gesetzt."))
+
+
+def _leite_ab(ordner: Path, was: str, vorschau: bool, ja: bool) -> None:
+    e = ein.lade()
+    zugang = dienst.zugang(e, mit_schluessel=not vorschau)
+    v = ableiten.plane(e, zugang, ordner, was)
+    for h in v.hinweise:
+        typer.secho(h, fg="yellow")
+    typer.echo(txt("Etwa {kosten}, höchstens {hoechstens} ({id} über {name})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id, name=zugang.name))
+    if vorschau:
+        typer.echo(f"\n{v.art.regeln}\n\n{v.anfrage}")
+        return
+    if not ja and not typer.confirm(txt("Senden?"), default=True):
+        typer.echo(txt("Nicht gesendet."))
+        return
+    r = ableiten.erzeuge(e, v, zugang)
+    typer.secho(txt("Fertig: {ordner}", ordner=r.ordner), fg="green")
+    typer.echo(txt("Kosten: {etwa}{kosten}", etwa=txt("etwa ") if r.geschaetzt else "", kosten=geld(r.kosten)))
+    for h in r.hinweise:
+        typer.secho(h, fg="yellow")
+    _pruefhinweis(r.werk)
+
+
+FertigerOrdner = Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts oder einer Klassenarbeit")]
+Vorschau = Annotated[bool, typer.Option("--vorschau", help="Anfrage nur zeigen, nichts senden")]
+Ja = Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")]
+
+
+@app.command()
+@meldet
+def variante(ordner: FertigerOrdner, nachschrieb: Annotated[bool, typer.Option("--nachschrieb", help="Fassung zum Nachschreiben statt Gruppe B")] = False,
+             vorschau: Vorschau = False, ja: Ja = False):
+    """Dieselbe Arbeit mit anderen Zahlen: Gruppe B oder eine Nachschreibarbeit."""
+    _leite_ab(ordner, "nachschrieb" if nachschrieb else "gruppe", vorschau, ja)
+
+
+@app.command()
+@meldet
+def ueben(ordner: FertigerOrdner, vorschau: Vorschau = False, ja: Ja = False):
+    """Ein Übungsblatt mit Checkliste zur Vorbereitung auf eine Arbeit."""
+    _leite_ab(ordner, "ueben", vorschau, ja)
+
+
+@app.command()
+@meldet
+def sprache(ordner: FertigerOrdner,
+            einfach: Annotated[bool, typer.Option("--einfach/--nicht-einfach", help="Texte in einfacher Sprache")] = True,
+            woerter: Annotated[bool, typer.Option("--woerter/--keine-woerter", help="Liste schwieriger Wörter")] = True,
+            vorschau: Vorschau = False, ja: Ja = False):
+    """Eine Fassung in einfacher Sprache und mit Wortliste."""
+    if not einfach and not woerter:
+        raise Fehler(txt("Bitte einfache Sprache, Wortliste oder beides wählen."))
+    _leite_ab(ordner, "+".join(w for w, an in (("einfach", einfach), ("woerter", woerter)) if an), vorschau, ja)
 
 
 def _pruefhinweis(b: Blatt) -> None:

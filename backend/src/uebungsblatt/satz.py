@@ -47,7 +47,8 @@ def daten(b: Blatt, niveaus: list[Niveau], loesungen: bool, vorhanden: set[str] 
     rahmen = b.arbeit
     return {
         "arbeit": {"minuten": rahmen.minuten, "hilfsmittel": rahmen.hilfsmittel.strip() or "keine", "noten": bool(rahmen.schluessel)} if rahmen else None,
-        "titel": b.titel, "fach": b.fach, "klasse": b.klasse, "loesungen": loesungen,
+        "titel": b.titel, "fach": b.fach, "klasse": b.klasse, "loesungen": loesungen, "gruppe": b.gruppe,
+        "checkliste": [_stuecke(t) for t in b.checkliste], "woerter": [{"wort": w.wort, "erklaerung": _stuecke(w.erklaerung)} for w in b.woerter],
         "blaetter": [{
             "niveau": n, "punkte": punkte(b, n), "grenzen": [f"{g:g}".replace(".", ",") for g in notengrenzen(rahmen.schluessel, punkte(b, n))] if rahmen else [],
             "aufgaben": [{
@@ -80,6 +81,7 @@ def merkmale(b: Blatt) -> list[str]:
     return [wort for wort, braucht in (
         ("daten.arbeit", b.arbeit),
         ("abbildungen", any(a.bild or any(t.figur for t in a.niveaus.values()) for a in b.aufgaben)),
+        ("gruppe", b.gruppe), ("checkliste", b.checkliste), ("woerter", b.woerter),
     ) if braucht]
 
 

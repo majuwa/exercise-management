@@ -311,6 +311,9 @@ def fertige(unterricht: Path) -> list[Path]:
 def lege_ab(b: Blatt | Foliensatz, unterricht: Path) -> Path:
     """Neuer Ordner je Arbeitsblatt oder Foliensatz; vorhandene werden nie überschrieben."""
     titel = f"Klassenarbeit {b.titel}" if isinstance(b, Blatt) and b.arbeit else b.titel
+    if isinstance(b, Blatt):
+        zusatz = " – ".join(filter(None, [f"Gruppe {b.gruppe}" if b.gruppe else "", b.fassung]))
+        titel = f"{titel[:60]} – {zusatz}" if zusatz else titel
     name = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|$\x00-\x1f]', " ", titel)).strip(" .")[:80] or "Arbeitsblatt"
     for n in range(1, 1000):
         ordner = unterricht / "material" / (name if n == 1 else f"{name} ({n})")

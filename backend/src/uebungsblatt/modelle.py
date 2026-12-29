@@ -146,6 +146,13 @@ class Arbeit(BaseModel):
     schluessel: list[int] = []
 
 
+class Wort(BaseModel):
+    """Ein schwieriges Wort mit Erklärung."""
+
+    wort: str = Field(min_length=1, max_length=60)
+    erklaerung: str = Field(min_length=1, max_length=300)
+
+
 class Blatt(BaseModel):
     titel: str
     fach: str
@@ -161,6 +168,13 @@ class Blatt(BaseModel):
     pruefung: Pruefung | None = None
     # Bilder aus den Vorlagen, zur Auswahl beim Bearbeiten
     bilder: list[str] = []
+    # Bei zwei Gruppen „A“, „B“, …; vergeben merkt sich beim Original die schon erzeugten
+    gruppe: str = ""
+    vergeben: list[str] = []
+    # Zusatz zum Ordnernamen, z. B. „Übung“ oder „Nachschreibarbeit“
+    fassung: str = ""
+    checkliste: list[str] = []
+    woerter: list[Wort] = []
 
 
 FolienArt = Literal["frage", "erklaerung", "beispiel", "aufgaben", "merke"]

@@ -8,6 +8,5 @@
 - Alternative rejected: asking for A and B when creating. The teacher could not correct A first.
 - Tasks are matched by a required `nr`, not by position. A retry sends only the missing original tasks. Duplicate numbers and wrong part counts are rejected.
 - Drawings and the notes on points come from the answer, because they contain values. A task with a picture keeps the values the picture shows, and the teacher is told to check it.
-- The request hash includes the kind, rules, schema and version type. A further version of the same type skips the cache.
+- Complete answers are not cached, so a further version is always new. Only the usable tasks of an incomplete answer are kept, under a key with the kind, rules, schema and request.
 - The price is estimated from the real number of parts of the original.
-- Valid tasks of an incomplete answer are cached as a partial result, so a new attempt pays only for the missing ones.

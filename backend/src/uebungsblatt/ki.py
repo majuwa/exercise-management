@@ -142,6 +142,12 @@ def schema_folien(niveaus: list[Niveau]) -> dict[str, Any]:
     return objekt(titel=text, folien={"type": "array", "items": folie})
 
 
+def zeichnungsliste(niveaus: list[Niveau]) -> dict[str, Any]:
+    zeichnung = objekt(nr={"type": "integer"}, niveau={"type": "string", "enum": list(niveaus)}, art={"type": "string", "enum": list(get_args(FigurArt))},
+                       werte={"type": "array", "items": {"type": "number"}}, namen={"type": "array", "items": {"type": "string"}})
+    return {"type": "array", "items": zeichnung}
+
+
 def mit_zusaetzen(art: "Art", zeichnungen: bool, bilder: int) -> "Art":
     """Die Art mit Zeichnungen oder Bildern. Ohne beides bleibt sie unverändert, damit nichts mehr kostet."""
     if not zeichnungen and not bilder:
@@ -157,28 +163,28 @@ def mit_zusaetzen(art: "Art", zeichnungen: bool, bilder: int) -> "Art":
             aufgabe = objekt(**je, bild={"type": "string", "enum": ["", *(f"B{k}" for k in range(1, bilder + 1))]})
             felder["aufgaben"] = {"type": "array", "items": aufgabe}
         if zeichnungen:
-            zeichnung = objekt(nr={"type": "integer"}, niveau={"type": "string", "enum": list(niveaus)}, art={"type": "string", "enum": list(get_args(FigurArt))},
-                               werte={"type": "array", "items": {"type": "number"}}, namen={"type": "array", "items": {"type": "string"}})
-            felder["zeichnungen"] = {"type": "array", "items": zeichnung}
+            felder["zeichnungen"] = zeichnungsliste(niveaus)
         return objekt(**felder)
 
     def lies(roh: str, niveaus: list[Niveau], anzahl: int) -> tuple[str, list]:
-        return art.lies(_mit_figuren(roh) if zeichnungen else roh, niveaus, anzahl)
+        return art.lies(mit_figuren(roh) if zeichnungen else roh, niveaus, anzahl)
 
     je_zeichnung = 40 if zeichnungen else 0
     return replace(art, regeln=regeln, schema=schema_mit, lies=lies, eigener_schluessel=True,
                    laenge=lambda anzahl, niveaus: art.laenge(anzahl, niveaus) + anzahl * niveaus * je_zeichnung)
 
 
-def _mit_figuren(roh: str) -> str:
+def mit_figuren(roh: str) -> str:
     """Hängt jede Zeichnung an ihre Aufgabe und ihr Niveau. Eine unbrauchbare macht die Aufgabe ungültig, denn ohne sie ist sie oft nicht lösbar."""
     daten = lies_objekt(roh)
     aufgaben, zeichnungen = daten.get("aufgaben"), daten.get("zeichnungen")
     if not isinstance(aufgaben, list) or not isinstance(zeichnungen, list):
         return roh
+    # Fassungen nennen die Nummer jeder Aufgabe, sonst zählt die Reihenfolge.
+    nach_nr = {a["nr"]: a for a in aufgaben if isinstance(a, dict) and type(a.get("nr")) is int}
     for z in zeichnungen:
         try:
-            teil = aufgaben[z["nr"] - 1]["niveaus"][z["niveau"]] if z["nr"] >= 1 else None
+            teil = (nach_nr[z["nr"]] if nach_nr else aufgaben[z["nr"] - 1])["niveaus"][z["niveau"]] if z["nr"] >= 1 else None
             if teil is not None:
                 teil["figur"] = {"art": z.get("art"), "werte": z.get("werte"), "namen": z.get("namen") or []}
         except (KeyError, IndexError, TypeError):

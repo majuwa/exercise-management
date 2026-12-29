@@ -9,7 +9,7 @@ import typer
 from nicegui import app, native, run, ui
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bilder, bildungsplan, dienst, erzeugen, folien, pruefung, satz
+from . import ableiten, bilder, bildungsplan, dienst, erzeugen, folien, pruefung, satz
 from . import einstellungen as ein
 from .arbeit import lies_schluessel, punktezeile, zeige_schluessel
 from .ki import ANBIETER, BLATT, FOLIEN, KLASSENARBEIT, Zugang
@@ -335,6 +335,11 @@ class Oberflaeche:
                 self.ansicht = ui.toggle([*blatt.niveaus], value=blatt.niveaus[0], on_change=self._zeige_vorschau)
                 self.mit_loesung = ui.switch(txt("Lösungen"), on_change=self._zeige_vorschau)
                 ui.button(txt("Ordner mit PDFs öffnen"), icon="folder_open", on_click=lambda: typer.launch(str(ordner))).props("no-caps")
+                with ui.button(txt("Daraus machen"), icon="auto_awesome").props("outline no-caps") as machen, ui.menu():
+                    for was, name in (("gruppe", txt("Gruppe B mit anderen Zahlen")), ("nachschrieb", txt("Nachschreibarbeit") if blatt.arbeit else txt("Neue Fassung mit anderen Zahlen")),
+                                      ("ueben", txt("Übungsblatt mit Checkliste")), ("einfach+woerter", txt("Einfache Sprache und Wortliste")),
+                                      ("einfach", txt("Nur einfache Sprache")), ("woerter", txt("Nur Wortliste"))):
+                        ui.menu_item(name, lambda was=was: self.arbeite(machen, lambda: self._leite_ab(ordner, was)))
             with ui.row().classes("w-full no-wrap items-start"):
                 self.bilder = ui.column().classes("w-3/5")
                 with ui.column().classes("w-2/5 gap-2"):
@@ -572,6 +577,46 @@ class Oberflaeche:
         ui.notify(txt("Geprüft. Kosten: {kosten}.", kosten=geld(kosten)), type="positive")
         if self.ordner == ordner:
             self._oeffne(ordner)
+
+    async def _bestaetige(self, ueberschrift_: str, preis: str, gesendet: list[str], hinweise: list[str], tu: Callable):
+        """Zeigt Preis und Anfrage, sendet erst nach Zustimmung und hält das Fenster bis zum Ende offen."""
+        with ui.dialog().props("persistent") as d, ui.card().classes("w-full").style("max-width: 700px"):
+            ui.label(ueberschrift_).classes("text-lg font-bold")
+            ui.label(preis)
+            for h in hinweise:
+                ui.label(h).classes("text-negative")
+            with ui.expansion(txt("Was wird gesendet?")).classes("w-full"):
+                for text in gesendet:
+                    ui.label(text).classes("whitespace-pre-wrap text-caption")
+            with ui.row() as knoepfe:
+                ui.button(txt("Senden"), on_click=lambda: d.submit(True)).props("no-caps")
+                ui.button(txt("Abbrechen"), on_click=lambda: d.submit(False)).props("flat no-caps")
+            laeuft = ui.row().classes("items-center")
+            with laeuft:
+                ui.spinner()
+                ui.label(txt("Die KI arbeitet …"))
+            laeuft.visible = False
+        try:
+            if not await d:
+                return None
+            knoepfe.visible, laeuft.visible = False, True
+            d.open()
+            return await run.io_bound(tu)
+        finally:
+            d.close()
+            self._zeige_verbrauch()
+
+    async def _leite_ab(self, ordner: Path, was: str) -> None:
+        z = await run.io_bound(dienst.zugang, self.e)
+        v = await run.io_bound(ableiten.plane, self.e, z, ordner, was)
+        preis = txt("Etwa {kosten}, höchstens {hoechstens} ({id})", kosten=geld(v.kosten), hoechstens=geld(v.kosten_max), id=v.modell.id)
+        r = await self._bestaetige(txt("Neues Blatt aus diesem machen"), preis, [v.anfrage, v.art.regeln], v.hinweise, lambda: ableiten.erzeuge(self.e, v, z))
+        if r is None:
+            return
+        ui.notify(txt("Fertig. Kosten: {kosten}.", kosten=geld(r.kosten)), type="positive")
+        if r.hinweise:
+            ui.notify("\n".join(r.hinweise), type="warning", multi_line=True, timeout=0, close_button="OK", classes="whitespace-pre-line")
+        self._oeffne(r.ordner)
 
     # --- Folien ---
 
