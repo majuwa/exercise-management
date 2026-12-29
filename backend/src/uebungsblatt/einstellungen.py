@@ -21,6 +21,7 @@ class Einstellungen(BaseModel):
     limit: float = 5.0
     layout: str = "standard"
     sprache: Literal["de", "en"] = "de"
+    suche: Literal["wort", "lokal"] = "wort"
 
     @property
     def pfad(self) -> Path:
