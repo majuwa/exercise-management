@@ -8,7 +8,7 @@ import pytest
 from uebungsblatt import bildungsplan as bp
 from uebungsblatt import cli, dienst, ki, texte
 
-FIXTURES = Path(__file__).parents[2] / "tests" / "fixtures"
+FIXTURES = Path(__file__).parent / "fixtures"
 
 MODELLE = {"data": [{
     "id": "mistral-5-flash", "mode": "chat", "regions": [{"code": "eu"}], "capabilities": {"supports_response_schema": True, "supports_reasoning": True},

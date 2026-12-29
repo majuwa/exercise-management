@@ -1,8 +1,4 @@
-node_modules/
-out/
 dist/
-test-results/
-playwright-report/
 .DS_Store
 .venv/
 __pycache__/
