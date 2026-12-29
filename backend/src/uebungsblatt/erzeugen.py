@@ -5,11 +5,13 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from . import einstellungen as ein
+from .bedeutung import Bedeutung
 from .bildungsplan import finde_standards, lade, nenne_standards, waehle_plan
 from .ki import Inhalt, Modell, Zugang, lies_antwort, schaetze, schema, schreibe_anfrage
 from .modelle import Bezug, Bildungsplan, Blatt, Fehler, Niveau
@@ -42,8 +44,22 @@ class Ergebnis:
     fehlend: int
 
 
+_je_ordner = cache(Bedeutung)
+
+
+def gemerkte_bedeutung() -> Bedeutung:
+    """Immer dasselbe Objekt, damit das Sprachmodell nur einmal im Arbeitsspeicher liegt."""
+    return _je_ordner(ein.datenordner())
+
+
+def bedeutung(e: ein.Einstellungen) -> Bedeutung | None:
+    """Die Suche nach Bedeutung, wenn sie eingeschaltet und das Sprachmodell geladen ist. Sonst bleibt die Wortsuche."""
+    b = gemerkte_bedeutung()
+    return b if e.suche == "lokal" and b.vorhanden() else None
+
+
 def sammlung(e: ein.Einstellungen) -> Sammlung:
-    return Sammlung(ein.datenordner() / "sammlung.sqlite")
+    return Sammlung(ein.datenordner() / "sammlung.sqlite", bedeutung(e))
 
 
 def waehle_vorlagen(treffer: list[Treffer], hoechstens: int) -> list[Treffer]:
@@ -72,7 +88,7 @@ def vorschlaege(e: ein.Einstellungen, wunsch: str, *, fach: str, klasse: str, ni
     """Bis zu acht Standards und zwölf Aufgaben zum Auswählen, beste zuerst."""
     plan = waehle_plan(lade(e.pfad), fach)
     aufgaben = [t for t in _passende(sammlung(e), wunsch, klasse, fach, plan) if t.titel != "Vorspann"]
-    return finde_standards(plan, wunsch, klasse, niveaus, 8), aufgaben[:12]
+    return finde_standards(plan, wunsch, klasse, niveaus, 8, bedeutung(e)), aufgaben[:12]
 
 
 def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau], anzahl: int,
@@ -83,7 +99,7 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
     if plaene or standards:
         plan = waehle_plan(plaene, fach)
         fachname = plan.fach
-        bezuege = nenne_standards(plan, standards, niveaus) if standards is not None else finde_standards(plan, wunsch, klasse, niveaus)
+        bezuege = nenne_standards(plan, standards, niveaus) if standards is not None else finde_standards(plan, wunsch, klasse, niveaus, bedeutung=bedeutung(e))
 
     s = sammlung(e)
     if aufgaben is not None:

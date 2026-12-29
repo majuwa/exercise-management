@@ -20,7 +20,7 @@ So entsteht ein Arbeitsblatt:
 4. **Erzeugen:** Die KI schreibt neue Aufgaben mit Lösungen. Deine Aufgaben dienen ihr als Vorbild.
 5. **Prüfen:** Du siehst dir das Blatt an, verbesserst einzelne Aufgaben und druckst die PDFs.
 
-Einlesen, Suchen und PDFs laufen auf deinem Mac. Nur beim Erzeugen geht eine Anfrage an die KI.
+Einlesen, Suchen und PDFs laufen auf deinem Mac, auch die [Suche nach Bedeutung](#4-suche-nach-bedeutung-einschalten-freiwillig). Nur beim Erzeugen geht eine Anfrage an die KI.
 
 ## Das brauchst du
 
@@ -61,7 +61,7 @@ Es öffnet sich ein eigenes Fenster. Lass das Terminal offen, solange du mit der
 ![Das Fenster beim ersten Start](bilder/1-start.png)
 
 - **Aktualisieren:** `uv tool upgrade uebungsblatt`
-- **Entfernen:** `uv tool uninstall uebungsblatt`. Deine Arbeitsblätter bleiben erhalten. Auch die Texte der Sammlung unter `~/Library/Application Support/uebungsblatt-cli` und der Schlüssel im Schlüsselbund bleiben, bis du sie löschst.
+- **Entfernen:** `uv tool uninstall uebungsblatt`. Deine Arbeitsblätter bleiben erhalten. Auch die Texte der Sammlung und das Sprachmodell unter `~/Library/Application Support/uebungsblatt-cli` und der Schlüssel im Schlüsselbund bleiben, bis du sie löschst.
 
 ## Einmal einrichten
 
@@ -98,6 +98,15 @@ Bei OpenRouter findest du die Schlüssel unter [openrouter.ai/keys](https://open
 *Das Bild zeigt die App im Browser. Im eigenen Fenster steht oben rechts zusätzlich der Knopf **Ordner wählen**.*
 
 Die App teilt jede Datei in einzelne Aufgaben. Deine Dateien bleiben, wo sie sind, und werden nicht verändert. Hast du später Dateien ergänzt oder geändert, lies den Ordner noch einmal ein. Gelöschte Dateien bleiben in der Sammlung. Du entfernst sie im Terminal mit `uebung entfernen` und dem Pfad der Datei oder des Ordners.
+
+### 4. Suche nach Bedeutung einschalten (freiwillig)
+
+Normalerweise vergleicht die App Wörter. „Wahrscheinlichkeit“ findet dann keine Aufgabe zum Würfeln. Die Suche nach Bedeutung findet sie.
+
+1. Klicke unter **Einstellungen** bei **Suche nach Bedeutung** auf **Laden und einschalten**.
+2. Warte, bis die Meldung „Die Suche nach Bedeutung ist an“ erscheint. Die App lädt ein Sprachmodell mit etwa 210 MB und bereitet deine Sammlung und die Bildungspläne vor. Bei einer großen Sammlung dauert das einige Minuten.
+
+Das Modell arbeitet auf deinem Mac, kostenlos und später auch ohne Internet. Das Einlesen dauert damit etwas länger. Während du es benutzt, braucht die App etwa 700 MB Arbeitsspeicher. **Ausschalten und Sprachmodell löschen** gibt den Platz wieder frei.
 
 ## Ein Arbeitsblatt erstellen
 
@@ -154,6 +163,7 @@ Frühere Blätter findest du in der App links unter **Arbeitsblätter** und im F
 ## Datenschutz und Urheberrecht
 
 - **An die KI gehen nur:** dein Wunsch, Fach, Klasse, Niveaus, Zahl der Aufgaben, die angekreuzten Standards und Vorlagen und feste Regeln für die KI. Fragt die App wegen fehlender Aufgaben noch einmal nach, sendet sie auch die Titel der schon fertigen Aufgaben. Alles geht an den Dienst, den du gewählt hast.
+- **Die Suche nach Bedeutung sendet nichts.** Nur das Sprachmodell wird einmal von huggingface.co geladen.
 - **Schreibe nichts über Schülerinnen und Schüler in den Wunsch.** Sieh vor dem Erzeugen unter **Was wird gesendet?** nach, ob in den Vorlagen Namen stehen. Die App entfernt sie nicht.
 - **Urheberrecht:** Die App prüft nicht, ob du eine Vorlage an eine KI senden darfst. Das entscheidest du, zum Beispiel bei Seiten aus einem Schulbuch. Kreuze nur an, was du senden darfst.
 - **Eden AI:** Die App nutzt die EU-Adresse von Eden AI und bietet nur Modelle an, die es laut Eden AI in der EU gibt. **OpenRouter:** Die App verlangt Anbieter, die Eingaben laut OpenRouter nicht für eigene Zwecke speichern. Das kann auch außerhalb der EU sein.
@@ -178,7 +188,8 @@ Könnte eine Anfrage die Monatsgrenze überschreiten, wird sie nicht gesendet. D
 | „Kein lesbarer Text gefunden“ | Die Datei ist wahrscheinlich ein Scan oder Foto. Das kann die App noch nicht lesen. |
 | Eine Datei fehlt, und es kommt keine Meldung. | Die App liest nur PDF, Word, PowerPoint und Text. Andere Dateien wie Fotos oder Pages übergeht sie. Speichere Pages-Dateien als PDF. |
 | Eine alte `.ppt`-Datei wird nicht gelesen. | Installiere [LibreOffice](https://www.libreoffice.org) oder speichere die Datei als `.pptx`. |
-| Meine Aufgabe erscheint nicht als Vorlage. | Prüfe unter **Sammlung** Fach und Klasse. Beim Fach muss `Mathematik` oder `M` stehen, nicht „Mathe“. Nenne im Wunsch ein Wort, das in der Aufgabe vorkommt. |
+| Meine Aufgabe erscheint nicht als Vorlage. | Prüfe unter **Sammlung** Fach und Klasse. Beim Fach muss `Mathematik` oder `M` stehen, nicht „Mathe“. Nenne im Wunsch ein Wort, das in der Aufgabe vorkommt, oder schalte die [Suche nach Bedeutung](#4-suche-nach-bedeutung-einschalten-freiwillig) ein. |
+| „Das Sprachmodell lässt sich nicht laden“ | Prüfe die Internetverbindung und klicke noch einmal auf **Laden und einschalten**. Ein Schulnetz kann huggingface.co sperren. Versuche es dann zu Hause. |
 | „hat den Schlüssel nicht angenommen“ | Kopiere den Schlüssel noch einmal. Prüfe, ob in der App der richtige Dienst gewählt ist. |
 | Mein Fach fehlt in der Liste. | Manche Fassungen gibt es nur als PDF. Sie lassen sich noch nicht laden. |
 
@@ -206,6 +217,7 @@ uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 | `uebung plan suchen "Flächeninhalt" --fach M` | sucht Standards |
 | `uebung pdf ORDNER` | erstellt die PDFs eines Blatts neu |
 | `uebung einstellen --sprache en` | zeigt Meldungen auf Englisch |
+| `uebung einstellen --suche lokal` | schaltet die Suche nach Bedeutung ein, `--suche wort` wieder aus |
 | `uebung modelle` | zeigt KI-Modelle mit Preis |
 | `uebung einstellen --modell NAME` | wählt ein anderes Modell |
 | `uebung einstellen --ordner ORDNER` | legt Arbeitsblätter, Bildungspläne und Layouts woanders ab als in `~/Unterricht`. Vorhandenes musst du selbst verschieben. |

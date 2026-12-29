@@ -11,9 +11,10 @@ import httpx
 from bs4 import BeautifulSoup, Tag
 from pydantic import BaseModel, ValidationError
 
+from .bedeutung import Bedeutung, Fortschritt
 from .einstellungen import schreibe_json
 from .modelle import NIVEAUS, Bereich, Bezug, Bildungsplan, Fehler, Meldung, Niveau, Standard
-from .suche import rangfolge
+from .suche import rangfolge, verbinde
 from .texte import txt
 
 BASIS = "https://www.bildungsplaene-bw.de"
@@ -226,10 +227,26 @@ def _passt(stufe: str, klasse: str) -> bool:
     return not klasse.isdigit() or not zahlen or zahlen[0] <= int(klasse) <= zahlen[-1]
 
 
-def finde_standards(plan: Bildungsplan, frage: str, klasse: str, niveaus: list[Niveau], hoechstens: int = 3) -> list[Bezug]:
+def _suchtext(s: Standard) -> str:
+    return " ".join(dict.fromkeys(s.texte.values()))
+
+
+def _bereich(plan: Bildungsplan) -> str:
+    return f"plan:{plan.id}"
+
+
+def gleiche_bedeutung_ab(plan: Bildungsplan, bedeutung: Bedeutung, fortschritt: Fortschritt) -> None:
+    """Bereitet die Suche nach Bedeutung für alle Standards eines Plans vor."""
+    bedeutung.gleiche_ab(_bereich(plan), [_suchtext(s) for b in plan.bereiche for s in b.standards], fortschritt)
+
+
+def finde_standards(plan: Bildungsplan, frage: str, klasse: str, niveaus: list[Niveau], hoechstens: int = 3, bedeutung: Bedeutung | None = None) -> list[Bezug]:
     alle = [(b, s) for b in plan.bereiche if _passt(b.stufe, klasse) for s in b.standards
             if not s.unsicher and any(n in s.texte for n in niveaus)]
-    rang = rangfolge(frage, [" ".join(dict.fromkeys(s.texte.values())) for _, s in alle])
+    texte = [_suchtext(s) for _, s in alle]
+    rang = rangfolge(frage, texte)
+    if bedeutung:
+        rang = verbinde(rang, bedeutung.naehe(_bereich(plan), frage, texte))
     return [_bezug(*alle[i], niveaus) for i, w in rang[:hoechstens] if w >= rang[0][1] * 0.5]
 
 
