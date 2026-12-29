@@ -1,4 +1,4 @@
-"""Datenformate. Bildungspläne haben dasselbe Format wie in der Electron-App."""
+"""Datenformate."""
 
 from typing import Literal
 

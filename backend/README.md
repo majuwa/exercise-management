@@ -3,7 +3,7 @@
 Liest vorhandene Arbeitsblätter ein und erzeugt daraus neue, passend zum Bildungsplan, als PDF für die Niveaus G, M und E mit getrennten Lösungen.
 
 - **[Handbuch](../docs/handbuch.md):** installieren, einrichten, Arbeitsblätter erstellen, mit Bildern ([English version](../docs/user-guide.md))
-- **[Developer guide](../docs/developer-guide.md):** Architektur, Entscheidungen, Tests (Englisch)
+- **[Entwicklerhandbuch](../docs/developer-guide.md):** Architektur, Entscheidungen, Tests (Englisch)
 
 ```sh
 uv sync                         # Entwicklungsumgebung

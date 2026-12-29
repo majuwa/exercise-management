@@ -1,8 +1,8 @@
 # Developer guide
 
-How the Python version in `backend/` is built and why. For using the app, see the [user guide](user-guide.md) ([German](handbuch.md)). Keep both languages in step when you change one.
+How the app in `backend/` is built and why. For using the app, see the [user guide](user-guide.md) ([German](handbuch.md)). Keep both languages in step when you change one.
 
-Code and comments are in German, because the users and the curriculum are. The app shows its texts in German or English. The [glossary](#glossary) translates the names you meet most. The Electron app in `src/` is paused and not covered here.
+Code and comments are in German, because the users and the curriculum are. The app shows its texts in German or English. The [glossary](#glossary) translates the names you meet most.
 
 ## Contents
 
@@ -191,29 +191,29 @@ New features and changed behaviour are planned with OpenSpec first, fixes are no
 | `test_sprache.py` | Complete translations, switching the language |
 | `test_aufbau.py` | Direction of imports, nothing is paid for a missing layout |
 | `fenster.py` | Opens the real window. Run by hand or by CI on macOS |
-| `demo.py`, `bilder.cjs` | Demo and the screenshots of the manual |
+| `demo.py`, `bilder.py` | Demo and the screenshots of the manual |
 
-Tests never use the network or a real key. `FalscherAnbieter` in `conftest.py` plays the AI and records what was sent. Sample files are in `tests/fixtures/` of the repository, shared with the Electron app.
+Tests never use the network or a real key. `FalscherAnbieter` in `conftest.py` plays the AI and records what was sent. Sample files are in `tests/fixtures/`.
 
-CI (`.github/workflows/pruefen.yml`) runs lint and tests on Linux and macOS and opens the real window on macOS. It also tests the paused Electron app, which shares `tests/fixtures/`.
+CI (`.github/workflows/pruefen.yml`) runs lint and tests on Linux and macOS and opens the real window on macOS.
 
 To renew the screenshots after a change to the window:
 
 ```sh
-npm install && npx playwright install chromium     # once, in the main folder
-cd backend
-uv run python tests/demo.py                        # first terminal
-cd backend && node tests/bilder.cjs                # second terminal, from the main folder
-                                                   # restart the demo, then: node tests/bilder.cjs en
+uv run --with playwright playwright install chromium       # once
+uv run python tests/demo.py                                # first terminal
+uv run --with playwright python tests/bilder.py            # second terminal, German
 ```
+
+Restart the demo and add `en` to the last command for the English pictures.
 
 ## Known limits
 
-- No call with a real key has been made yet, so quality and true cost are unknown. Tests use a simulated provider. For a first call, set a low limit at the provider and with `uebung einstellen --limit 1`, look at the request with `uebung neu … --vorschau`, then compare the cost shown with the provider's own figures.
+- No call with a real key has been made, so quality and true cost are unknown. Tests use a simulated provider. For a first call, set a low limit at the provider and with `uebung einstellen --limit 1`, look at the request with `uebung neu … --vorschau`, then compare the cost shown with the provider's own figures.
 - Reading and search have been tested with small sample files, not with a teacher's real collection.
 - Scans, images and drawings are not read.
 - Curriculum versions that exist only as PDF cannot be loaded. The import depends on the structure of the ministry's website.
-- There is no Mac app bundle and no Canva import yet.
+- There is no Mac app bundle and no Canva import.
 
 ## Glossary
 

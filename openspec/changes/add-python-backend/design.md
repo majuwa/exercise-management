@@ -2,7 +2,7 @@
 
 ## Context
 
-The rules for requests, cost limits, curriculum pages and checking results were already tested in the Electron app and are carried over.
+A teacher has a folder of worksheets and wants new ones that fit the curriculum, on a MacBook and at low cost.
 
 ## Goals / Non-Goals
 
@@ -49,7 +49,6 @@ At most three tasks and three standards are sent, and at most 4,000 characters o
 | PySide6 (Qt) | Most complete desktop toolkit, LGPL, 678 MB installed, more code for the same screens |
 | Flet | Python only, but brings its own Flutter runtime |
 | Streamlit | Made for dashboards, reruns the script on each click, no window of its own |
-| Reusing the Electron interface | Needs Node and Python side by side |
 
 NiceGUI serves the window from a local address. Only `127.0.0.1` is used, foreign host names are refused, and the page opens only with a random key that is created at each start.
 

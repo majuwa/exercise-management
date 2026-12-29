@@ -1,42 +1,19 @@
 # Übungsblatt
 
-Erstellt für Lehrkräfte an Gemeinschaftsschulen in Baden-Württemberg neue Arbeitsblätter aus vorhandenen Arbeitsblättern und dem Bildungsplan, als PDF für die Niveaus G, M und E mit getrennten Lösungen.
+Creates new worksheets for teachers at Gemeinschaftsschulen in Baden-Württemberg from their existing worksheets and the state curriculum (Bildungsplan). The result is a PDF for each of the levels G, M and E, with separate solutions.
 
-- **[Handbuch](docs/handbuch.md)** für Lehrkräfte: installieren, einrichten, Arbeitsblätter erstellen, mit Bildern ([English version](docs/user-guide.md))
-- **[Developer guide](docs/developer-guide.md)** (Englisch): Aufbau, Ideen, Tests
+- **User guide** with pictures: [English](docs/user-guide.md) · [Deutsch](docs/handbuch.md)
+- **[Developer guide](docs/developer-guide.md):** architecture, ideas, tests
 
-![Vorschau eines Arbeitsblatts](docs/bilder/6-vorschau.png)
+![Preview of a worksheet](docs/bilder/en/6-vorschau.png)
 
-Der Code der aktuellen Python-Version liegt in `backend/`. Mit einer echten KI wurde sie noch nicht erprobt, siehe [Known limits](docs/developer-guide.md#known-limits).
+The app shows its texts in German or English. The worksheets are in German.
 
-## Electron-App (pausiert)
+## Development
 
-Die frühere App liegt noch in `src/`, wird aber gerade nicht weiterentwickelt. Ihre [Anleitung](docs/installation.md) gilt nur für sie.
+The code is written in Python and is in [`backend/`](backend/README.md). The quality of the tasks with a real AI has not been tested, see [Known limits](docs/developer-guide.md#known-limits).
 
-Benötigt Node.js 22.12 oder neuer.
-
-```sh
-npm install
-npx install-electron
-npm run dev            # App mit automatischem Neuladen
-npm run typecheck
-npm test               # Kern: Import, Anfragen, Prüfung, Kosten
-npm run test:app       # ganze App gegen einen nachgestellten KI-Anbieter
-npm run dist:mac       # Disk-Image in dist/, nur auf einem Mac
-```
-
-| Ordner | Inhalt |
-|--------|--------|
-| `src/main` | Hauptprozess: Dateien, Schlüssel, Netz, PDF. Nur er darf auf den Computer zugreifen. |
-| `src/renderer` | Oberfläche in React, ohne Zugriff auf Dateien oder Netz |
-| `src/shared` | Datenformate, Formelsatz, Nachrechnen |
-
-
-## Spec-driven workflow (OpenSpec)
-
-Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) before they are implemented.
-
-Install the CLI (needs Node.js 22.20 or newer):
+New features and changed behaviour are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) before they are implemented. It needs Node.js 22.20 or newer:
 
 ```sh
 npm install -g @fission-ai/openspec@2.4.2
