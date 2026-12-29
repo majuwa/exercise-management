@@ -58,9 +58,10 @@ def einlesen(
     pfade: Annotated[list[Path], typer.Argument(help="Dateien oder Ordner: pdf, docx, doc, pptx, ppt, md, txt")],
     fach: Annotated[str | None, typer.Option("--fach", "-f")] = None,
     klasse: Annotated[str | None, typer.Option("--klasse", "-k")] = None,
+    fotos: Annotated[bool, typer.Option("--fotos", help="auch Fotos (JPEG, PNG, HEIC) aus Ordnern lesen; einzeln genannte Fotos werden immer gelesen")] = False,
 ):
     """Arbeitsblätter in die Sammlung aufnehmen oder aktualisieren."""
-    b = dienst.lies_ein(ein.lade(), pfade, fach, klasse, _zeige_fortschritt)
+    b = dienst.lies_ein(ein.lade(), pfade, fach, klasse, _zeige_fortschritt, fotos)
     _zeige_bericht(b)
 
 
@@ -87,11 +88,36 @@ def sammlung(suche: Annotated[str, typer.Argument(help="Suchbegriff; leer zeigt 
     if not treffer:
         typer.echo(txt("Nichts gefunden."))
     for t in treffer[:30]:
-        typer.echo(f"{t.id:>5}  {t.titel}  [{t.pfad.name}]")
+        typer.echo(f"{t.id:>5}  {t.titel}  [{t.pfad.name}]" + (txt("  (erkannt, bitte prüfen)") if t.ungeprueft else ""))
         if alles:
             typer.echo("       " + t.text.replace("\n", "\n       ") + "\n")
     if len(treffer) > 30:
         typer.echo(txt("… und {zahl} weitere", zahl=len(treffer) - 30))
+
+
+@app.command()
+@meldet
+def text(nummer: Annotated[int, typer.Argument(help="Nummer der Aufgabe in der Sammlung")],
+         aus: Annotated[Path | None, typer.Option("--aus", help="neuen Text aus dieser Datei übernehmen")] = None,
+         aendern: Annotated[bool, typer.Option("--aendern", help="im Texteditor ändern")] = False):
+    """Den Text einer Aufgabe zeigen und verbessern, zum Beispiel nach der Texterkennung."""
+    e = ein.lade()
+    t = next((t for t in erzeugen.sammlung(e).alle() if t.id == nummer), None)
+    if t is None:
+        raise Fehler(txt("Aufgabe {nummer} gibt es in der Sammlung nicht.", nummer=nummer))
+    neu = None
+    if aus:
+        try:
+            neu = aus.read_text("utf-8")
+        except (OSError, UnicodeDecodeError):
+            raise Fehler(txt("{datei} gibt es nicht.", datei=aus)) from None
+    elif aendern:
+        neu = typer.edit(t.text)
+    if neu is None:
+        typer.echo(t.text)
+        return
+    dienst.aendere_text(e, nummer, neu)
+    typer.echo(txt("Gespeichert."))
 
 
 @app.command()

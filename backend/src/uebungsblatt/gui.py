@@ -3,6 +3,7 @@
 import base64
 import secrets
 from collections.abc import Awaitable, Callable
+from functools import partial
 from pathlib import Path
 
 import typer
@@ -240,6 +241,8 @@ class Oberflaeche:
                 with ui.row().classes("w-full items-start no-wrap"):
                     box = ui.checkbox(t.titel, value=t.id in gewaehlt, on_change=lambda: self._berechne(a))
                     ui.label(t.pfad.name).classes("text-caption text-grey-7 q-mt-sm")
+                    if t.ungeprueft:
+                        ui.label(txt("Text erkannt, noch nicht geprüft")).classes("text-caption text-negative q-mt-sm")
                     with box:
                         ui.tooltip(t.text[:600]).classes("whitespace-pre-wrap text-body2")
                 self.vorlagen[t.id] = box
@@ -734,12 +737,41 @@ class Oberflaeche:
                 self.quellfach = ui.input(txt("Fach (freiwillig)"), placeholder="M").classes("w-40")
                 self.quellklasse = ui.select(KLASSEN, label=txt("Klasse"), clearable=True).classes("w-28")
                 lesen = ui.button(txt("Einlesen"), on_click=lambda: self.arbeite(lesen, self._lies_ein)).props("no-caps")
-            ui.label(txt("PDF, Word, PowerPoint, Text.")).classes("text-caption text-grey-7")
+            self.fotos = ui.checkbox(txt("Auch Fotos aus dem Ordner lesen"))
+            ui.label(txt("PDF, Word, PowerPoint, Text, Fotos und Scans. Fotos und Scans werden auf diesem Computer erkannt; bitte prüfe den Text.")).classes("text-caption text-grey-7")
             self.lesebericht = ui.label().classes("whitespace-pre-wrap")
         self.suchfeld = ui.input(txt("Sammlung durchsuchen"), on_change=self._zeige_sammlung).props("debounce=250 clearable").classes("w-full")
-        spalten = [("titel", txt("Aufgabe")), ("datei", txt("Datei")), ("fach", txt("Fach")), ("klasse", txt("Klasse"))]
+        ui.label(txt("Zum Ansehen oder Verbessern eine Aufgabe anklicken.")).classes("text-caption text-grey-7")
+        spalten = [("titel", txt("Aufgabe")), ("datei", txt("Datei")), ("fach", txt("Fach")), ("klasse", txt("Klasse")), ("stand", txt("Hinweis"))]
         self.tabelle = ui.table(columns=[{"name": n, "label": t, "field": n, "align": "left"} for n, t in spalten], rows=[], row_key="id", pagination=25).classes("w-full")
+        self.tabelle.on("rowClick", lambda x: self._bearbeite_text(x.args[1]["id"]))
         self._zeige_treffer(erzeugen.sammlung(self.e).alle())
+
+    def _bearbeite_text(self, nummer: int) -> None:
+        t = next((t for t in erzeugen.sammlung(self.e).alle() if t.id == nummer), None)
+        if t is None:
+            return
+        with ui.dialog() as d, ui.card().classes("w-full").style("max-width: 850px"):
+            ui.label(f"{t.titel} · {t.pfad.name}").classes("text-lg font-bold")
+            if t.ungeprueft:
+                ui.label(txt("Dieser Text wurde erkannt und kann Fehler enthalten, vor allem bei Formeln. Bitte lösche auch Namen. Erst nach dem Speichern wird er als Vorlage vorgeschlagen.")).classes("text-negative")
+            for name in t.bilder:
+                zeige_bild(erzeugen.bildordner() / name, "w-48")
+            feld = ui.textarea(txt("Text"), value=t.text).props("autogrow").classes("w-full").mark("aufgabentext")
+            with ui.row():
+                async def speichere() -> None:
+                    try:
+                        await run.io_bound(dienst.aendere_text, self.e, nummer, feld.value or "")
+                    except Fehler as x:
+                        melde_fehler(str(x))
+                        return
+                    d.close()
+                    self._veraltet()
+                    await self._zeige_sammlung()
+
+                ui.button(txt("Text speichern"), on_click=speichere).props("no-caps")
+                ui.button(txt("Abbrechen"), on_click=d.close).props("flat no-caps")
+        d.open()
 
     async def _waehle_ordner(self) -> None:
         import webview
@@ -750,7 +782,7 @@ class Oberflaeche:
     async def _lies_ein(self) -> None:
         if not (self.quelle.value or "").strip():
             raise Fehler(txt("Bitte einen Ordner oder eine Datei angeben."))
-        b = await self._mit_fortschritt(self.lesebericht, dienst.lies_ein, self.e, [Path(self.quelle.value.strip())], (self.quellfach.value or "").strip() or None, self.quellklasse.value)
+        b = await self._mit_fortschritt(self.lesebericht, partial(dienst.lies_ein, fotos=self.fotos.value), self.e, [Path(self.quelle.value.strip())], (self.quellfach.value or "").strip() or None, self.quellklasse.value)
         self.lesebericht.text = "\n".join([*lesebericht(b), *(f"{p.name}: {t}" for p, t in b.fehler)])
         await self._zeige_sammlung()
 
@@ -766,7 +798,7 @@ class Oberflaeche:
             self._zeige_treffer(treffer)
 
     def _zeige_treffer(self, treffer: list[Treffer]) -> None:
-        self.tabelle.rows = [{"id": t.id, "titel": t.titel, "datei": t.pfad.name, "fach": t.fach, "klasse": t.klasse} for t in treffer[:500]]
+        self.tabelle.rows = [{"id": t.id, "titel": t.titel, "datei": t.pfad.name, "fach": t.fach, "klasse": t.klasse, "stand": txt("bitte prüfen") if t.ungeprueft else ""} for t in treffer[:500]]
         self.tabelle.update()
 
     # --- Einstellungen ---

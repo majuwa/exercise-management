@@ -1,5 +1,6 @@
 """Liest Text aus Arbeitsblättern und teilt ihn in Aufgaben. Alles geschieht auf diesem Computer."""
 
+import io
 import posixpath
 import re
 import shutil
@@ -14,11 +15,14 @@ from pathlib import Path
 from lxml import etree
 
 from . import bilder as bi
+from . import ocr
 from .formeln import M, omml_nach_latex
 from .modelle import Fehler
 from .texte import txt
 
 FORMATE = {".pdf", ".docx", ".doc", ".pptx", ".ppt", ".md", ".txt"}
+# Fotos werden aus Ordnern nur auf Wunsch gelesen, denn darunter sind oft ganz andere Bilder.
+FOTOFORMATE = {".jpg", ".jpeg", ".png", ".heic"}
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
@@ -32,9 +36,17 @@ LESER = 1
 
 def lies_text(pfad: Path, bildordner: Path | None = None) -> str:
     """Text der Datei. Mit Bildordner werden die Bilder dort abgelegt und im Text als Marke vermerkt."""
+    return lies(pfad, bildordner)[0]
+
+
+def lies(pfad: Path, bildordner: Path | None = None) -> tuple[str, bool]:
+    """(Text, ob er ganz oder teilweise durch Texterkennung entstanden ist)"""
     ext = pfad.suffix.lower()
+    erkannt = False
     if ext == ".pdf":
-        text = _pdf(pfad, bildordner)
+        text, erkannt = _pdf(pfad, bildordner)
+    elif ext in FOTOFORMATE:
+        text, erkannt = ocr.lies(pfad.read_bytes()), True
     elif ext == ".docx":
         text = _docx(pfad, bildordner)
     elif ext == ".pptx":
@@ -47,8 +59,8 @@ def lies_text(pfad: Path, bildordner: Path | None = None) -> str:
         raise Fehler(txt("Das Format {endung} kann nicht gelesen werden.", endung=ext or txt("(ohne Endung)")))
     text = saeubere(text)
     if len(re.sub(r"\W", "", bi.ohne_marken(text, ""))) < 10:
-        raise Fehler(txt("Kein lesbarer Text gefunden.") + (txt(" Wahrscheinlich ist es ein Scan; Scans werden noch nicht unterstützt.") if ext == ".pdf" else ""))
-    return text
+        raise Fehler(txt("Kein lesbarer Text gefunden."))
+    return text, erkannt
 
 
 def saeubere(text: str) -> str:
@@ -85,21 +97,43 @@ def teile(text: str) -> list[tuple[str, str]]:
 
 # --- PDF ---
 
-def _pdf(pfad: Path, bildordner: Path | None = None) -> str:
+def _pdf(pfad: Path, bildordner: Path | None = None) -> tuple[str, bool]:
     import pdfplumber
     from pdfminer.pdfdocument import PDFPasswordIncorrect
 
     try:
         with pdfplumber.open(pfad) as pdf:
             bilder = _pdf_bilder(pdf.pages, bildordner) if bildordner else {}
-            seiten = [_seite(s, bilder.get(i, [])) for i, s in enumerate(pdf.pages)]
+            seiten, erkannt = [], False
+            for i, s in enumerate(pdf.pages):
+                if _ist_scan(s):
+                    seiten.append(_erkenne(s))
+                    erkannt = True
+                else:
+                    seiten.append(_seite(s, bilder.get(i, [])))
+    except Fehler:
+        raise
     except PDFPasswordIncorrect:
         raise Fehler(txt("Diese PDF ist mit einem Kennwort geschützt.")) from None
     except Exception as e:
         if isinstance(e.__cause__ or (e.args[0] if e.args else None), PDFPasswordIncorrect):
             raise Fehler(txt("Diese PDF ist mit einem Kennwort geschützt.")) from None
         raise Fehler(txt("Diese PDF lässt sich nicht öffnen.")) from e
-    return "\n".join(_ohne_kopf_und_fuss(seiten))
+    return "\n".join(_ohne_kopf_und_fuss(seiten)), erkannt
+
+
+def _ist_scan(seite) -> bool:
+    """Eine Seite ohne nennenswerten Text, die vor allem aus einem Bild besteht."""
+    if len(re.sub(r"\W", "", seite.extract_text() or "")) >= 10:
+        return False
+    flaeche = sum(max(0, b["x1"] - b["x0"]) * max(0, b["bottom"] - b["top"]) for b in seite.images)
+    return flaeche > 0.3 * seite.width * seite.height
+
+
+def _erkenne(seite) -> list[str]:
+    bild = io.BytesIO()
+    seite.to_image(resolution=250).original.convert("RGB").save(bild, "PNG")
+    return ocr.lies(bild.getvalue()).split("\n")
 
 
 def _pdf_bilder(seiten, bildordner: Path) -> dict[int, list[tuple[float, float, str]]]:

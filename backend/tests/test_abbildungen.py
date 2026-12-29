@@ -71,7 +71,7 @@ def test_seitenfuellendes_bild_ist_kein_text(tmp_path):
     (tmp_path / "p.png").write_bytes(bild_bytes("gray", (600, 850)))
     (tmp_path / "s.typ").write_text('#set page(margin: 0pt)\n#image("p.png", width: 100%, height: 100%)')
     (tmp_path / "s.pdf").write_bytes(typst.compile(tmp_path / "s.typ", root=tmp_path))
-    with pytest.raises(einlesen.Fehler, match="Scan"):
+    with pytest.raises(einlesen.Fehler, match="Kein lesbarer Text"):
         einlesen.lies_text(tmp_path / "s.pdf", tmp_path / "bilder")
 
 

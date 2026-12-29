@@ -148,12 +148,19 @@ def lade_plan(e: ein.Einstellungen, fach: bildungsplan.FachEintrag, fortschritt:
     return plan
 
 
-def lies_ein(e: ein.Einstellungen, pfade: list[Path], fach: str | None = None, klasse: str | None = None, fortschritt: Fortschritt = still) -> Bericht:
+def lies_ein(e: ein.Einstellungen, pfade: list[Path], fach: str | None = None, klasse: str | None = None, fortschritt: Fortschritt = still, fotos: bool = False) -> Bericht:
     """Liest Dateien in die Sammlung ein und bereitet die Suche nach Bedeutung vor."""
     s = erzeugen.sammlung(e)
-    b = s.einlesen(pfade, fach, klasse)
+    b = s.einlesen(pfade, fach, klasse, fotos)
     s.gleiche_bedeutung_ab(fortschritt)
     return b
+
+
+def aendere_text(e: ein.Einstellungen, nummer: int, text: str) -> None:
+    """Verbessert den Text einer Aufgabe in der Sammlung, samt Vektor für die Suche nach Bedeutung."""
+    s = erzeugen.sammlung(e)
+    s.setze_text(nummer, text)
+    s.gleiche_bedeutung_ab(still)
 
 
 def entferne(e: ein.Einstellungen, pfad: Path) -> int:

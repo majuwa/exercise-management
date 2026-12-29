@@ -22,7 +22,7 @@ def test_pdf_ohne_kopf_und_fuss():
 
 
 def test_scan():
-    with pytest.raises(Fehler, match="Scan"):
+    with pytest.raises(Fehler, match="Kein lesbarer Text"):
         lies_text(FIXTURES / "scan.pdf")
 
 

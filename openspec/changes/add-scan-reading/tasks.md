@@ -2,6 +2,6 @@
 
 ## 1. Work
 
-- [ ] 1.1 Recognition and import
-- [ ] 1.2 Show and edit task text
-- [ ] 1.3 Tests and documentation
+- [x] 1.1 Recognition and import
+- [x] 1.2 Show and edit task text
+- [x] 1.3 Tests and documentation

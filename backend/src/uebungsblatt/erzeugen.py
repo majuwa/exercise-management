@@ -92,7 +92,7 @@ def waehle_vorlagen(treffer: list[Treffer], hoechstens: int) -> list[Treffer]:
     """Die besten Aufgaben, ohne Doppelte und mit begrenzter Länge."""
     if not treffer:
         return []
-    gut = [t for t in treffer if t.titel != "Vorspann" and t.wert >= treffer[0].wert * 0.3]
+    gut = [t for t in treffer if t.titel != "Vorspann" and not t.ungeprueft and t.wert >= treffer[0].wert * 0.3]
     gewaehlt, texte, zeichen = [], set(), 0
     for t in gut:
         ohne = bi.ohne_marken(t.text)
