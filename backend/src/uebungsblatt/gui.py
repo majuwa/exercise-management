@@ -9,7 +9,7 @@ import typer
 from nicegui import app, native, run, ui
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bildungsplan, dienst, erzeugen, folien, pruefung, satz
+from . import bilder, bildungsplan, dienst, erzeugen, folien, pruefung, satz
 from . import einstellungen as ein
 from .arbeit import lies_schluessel, punktezeile, zeige_schluessel
 from .ki import ANBIETER, BLATT, FOLIEN, KLASSENARBEIT, Zugang
@@ -133,6 +133,9 @@ class Oberflaeche:
                 self.klasse = ui.select(KLASSEN, label=txt("Klasse"), clearable=True, on_change=self._veraltet).classes("w-28")
                 self.anzahl = ui.number(txt("Aufgaben"), value=4, min=1, max=10, precision=0, on_change=self._veraltet).classes("w-28")
                 self.niveaus = {n: ui.checkbox(name, value=True, on_change=self._veraltet) for n, name in niveaunamen().items()}
+                self.zeichnungen = ui.checkbox(txt("Zeichnungen"), value=False, on_change=self._veraltet)
+                with self.zeichnungen:
+                    ui.tooltip(txt("Die KI darf Zahlenstrahl, Koordinatensystem, Figuren und Diagramme mit genauen Werten zeichnen lassen."))
             with ui.row().classes("w-full items-center") as self.rahmen:
                 self.minuten = ui.number(txt("Arbeitszeit in Minuten"), value=45, min=10, max=240, precision=0, on_change=self._veraltet).classes("w-44")
                 self.hilfsmittel = ui.input(txt("Hilfsmittel"), placeholder=txt("keine"), on_change=self._veraltet).classes("w-80").props("maxlength=200 stack-label")
@@ -179,6 +182,7 @@ class Oberflaeche:
         self.anzahl.value = 8 if neu else 5 if arbeit else 4
         self.anzahlhinweis.visible = neu
         self.rahmen.visible = arbeit
+        self.zeichnungen.visible = not neu
         self.los.text = txt("Folien erzeugen") if neu else txt("Klassenarbeit erzeugen") if arbeit else txt("Arbeitsblatt erzeugen")
 
     def _zeige_faecher(self) -> None:
@@ -205,7 +209,8 @@ class Oberflaeche:
             if not 10 <= (self.minuten.value or 0) <= 240:
                 raise Fehler(txt("Bitte eine Arbeitszeit von 10 bis 240 Minuten angeben."))
             rahmen = {"minuten": int(self.minuten.value), "hilfsmittel": (self.hilfsmittel.value or "").strip()}
-        return {"art": art, "rahmen": rahmen, "wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value)}
+        return {"art": art, "rahmen": rahmen, "wunsch": self.wunsch.value.strip(), "fach": self.fach.value, "klasse": self.klasse.value or "", "niveaus": niveaus, "anzahl": int(self.anzahl.value),
+                "zeichnungen": art is not FOLIEN and self.zeichnungen.value}
 
     def _veraltet(self) -> None:
         """Nach jeder Änderung wird neu gesucht, damit nie etwas anderes gesendet wird als angezeigt."""
@@ -229,6 +234,7 @@ class Oberflaeche:
             if not standards:
                 ui.label(txt("Keinen passenden Standard gefunden. Oft hilft ein genauerer Wunsch.")).classes("text-grey-7")
         self.vorlagen = {}
+        self.bildwahl: dict[tuple[int, str], ui.input] = {}
         with self.vorlagenliste:
             for t in aufgaben:
                 with ui.row().classes("w-full items-start no-wrap"):
@@ -237,6 +243,11 @@ class Oberflaeche:
                     with box:
                         ui.tooltip(t.text[:600]).classes("whitespace-pre-wrap text-body2")
                 self.vorlagen[t.id] = box
+                for name in t.bilder if a["art"] is not FOLIEN else ():
+                    with ui.row().classes("w-full items-center no-wrap q-pl-lg"):
+                        zeige_bild(erzeugen.bildordner() / name, "w-24")
+                        self.bildwahl[t.id, name] = ui.input(txt("Bild beschreiben, um es zu verwenden"), placeholder=txt("z. B. Rechteck, 4 cm breit und 6 cm hoch"),
+                                                             on_change=lambda: self._berechne(a)).classes("grow").props("maxlength=200 debounce=800")
             if not aufgaben:
                 ui.label(txt("Keine passende Aufgabe gefunden. Unter Sammlung kannst du Arbeitsblätter einlesen.")).classes("text-grey-7")
         self.auswahl.visible = True
@@ -252,7 +263,8 @@ class Oberflaeche:
         self._zeige_pruefkosten()
         try:
             v = await run.io_bound(erzeugen.plane, self.e, self._zugang(self.e.anbieter), a["wunsch"], fach=a["fach"], klasse=a["klasse"], niveaus=a["niveaus"], anzahl=a["anzahl"], art=a["art"], **a["rahmen"],
-                                   aufgaben=[i for i, b in self.vorlagen.items() if b.value], standards=[i for i, b in self.standards.items() if b.value])
+                                   aufgaben=[i for i, b in self.vorlagen.items() if b.value], standards=[i for i, b in self.standards.items() if b.value],
+                                   zeichnungen=a["zeichnungen"], bilder=[(name, feld.value or "") for (i, name), feld in self.bildwahl.items() if self.vorlagen[i].value])
         except Fehler as x:
             if stand == self.stand:
                 self.kosten.text = str(x)
@@ -342,7 +354,7 @@ class Oberflaeche:
         self.warnung.text = txt("Ergebnis stimmt nicht: {stellen}", stellen='; '.join(falsch)) if falsch else ""
         bereich, wahl = self.bilder, (self.ansicht.value, self.mit_loesung.value)
         try:
-            seiten = await run.io_bound(satz.seitenbilder, self.blatt, self.e.pfad, self.e.layout, *wahl)
+            seiten = await run.io_bound(satz.seitenbilder, self.blatt, self.e.pfad, self.e.layout, *wahl, self.ordner)
         except Fehler as x:
             melde_fehler(str(x))
             return
@@ -405,6 +417,7 @@ class Oberflaeche:
             ui.input(txt("Titel")).bind_value(a, "titel").classes("w-full")
             ui.textarea(txt("Arbeitsanweisung für alle Niveaus")).bind_value(a, "auftrag").props("autogrow").classes("w-full")
             zeilen = ui.number(txt("Schreiblinien je Teilaufgabe"), value=a.zeilen, min=0, max=20, precision=0).classes("w-52")
+            self._bild_felder(a)
             with ui.tabs() as tabs:
                 for n in self.blatt.niveaus:
                     ui.tab(n, label=txt("Niveau {n}", n=n)).props("no-caps")
@@ -432,8 +445,43 @@ class Oberflaeche:
                 ui.button(txt("Abbrechen"), on_click=d.close).props("flat no-caps")
         d.open()
 
+    def _bild_felder(self, a: Aufgabe) -> None:
+        """Bild bei der Aufgabe: eines aus den Vorlagen oder eine eigene Datei."""
+        ordner = self.ordner
+
+        @ui.refreshable
+        def auswahl() -> None:
+            kandidaten = [n for n in dict.fromkeys([a.bild, *self.blatt.bilder]) if n and (ordner / "bilder" / n).is_file()]
+            with ui.row().classes("items-center"):
+                ui.label(txt("Bild"))
+                for nr, name in enumerate(kandidaten, 1):
+                    with ui.column().classes("items-center gap-0"):
+                        zeige_bild(ordner / "bilder" / name, "w-24")
+                        if name == a.bild:
+                            ui.button(txt("Entfernen"), on_click=lambda: waehle("")).props("flat dense no-caps")
+                        else:
+                            ui.button(txt("Verwenden"), on_click=lambda name=name: waehle(name)).props(f'outline dense no-caps aria-label="{txt("Bild {nummer} verwenden", nummer=nr)}"')
+                ui.upload(label=txt("Eigenes Bild wählen"), auto_upload=True, max_file_size=bilder.GROESSTE_DATEI, on_upload=lade).props("accept=image/* flat bordered").classes("w-64")
+
+        def waehle(name: str) -> None:
+            if name != a.bild:
+                a.bild, a.bildtext = name, ""
+                auswahl.refresh()
+
+        async def lade(x) -> None:
+            try:
+                waehle(await run.io_bound(dienst.neues_bild, ordner, await x.file.read()))
+            except Fehler as f:
+                melde_fehler(str(f))
+
+        auswahl()
+
     def _niveau_felder(self, a: Aufgabe, n: str) -> None:
         teil = a.niveaus[n]
+        if teil.figur:
+            with ui.row().classes("items-center") as zeile:
+                ui.label(txt("Mit Zeichnung"))
+                ui.button(txt("Zeichnung entfernen"), on_click=lambda: (setattr(teil, "figur", None), zeile.set_visibility(False))).props("flat dense no-caps")
         ui.textarea(txt("Zusatz nur für Niveau {n}", n=n)).bind_value(teil, "zusatz").props("autogrow").classes("w-full")
         self._item_felder(teil.items, mit_punkten=bool(self.blatt.arbeit))
 
@@ -830,6 +878,12 @@ class Oberflaeche:
         p = await self._mit_fortschritt(self.planbericht, dienst.lade_plan, self.e, self.eintraege[self.planwahl.value])
         self._zeige_faecher()
         self.planbericht.text = "\n".join([txt("{fach} ({version}): {zahl} Standards geladen.", fach=p.fach, version=p.version, zahl=sum(len(b.standards) for b in p.bereiche)), *(f"{m.ort}: {m.text}" for m in p.meldungen)])
+
+
+def zeige_bild(datei: Path, breite: str) -> None:
+    if datei.is_file():
+        art = "jpeg" if datei.suffix == ".jpg" else "png"
+        ui.image(f"data:image/{art};base64," + base64.b64encode(datei.read_bytes()).decode()).classes(breite).props(f'alt="{txt("Bild")}"')
 
 
 def ueberschrift(text: str) -> None:

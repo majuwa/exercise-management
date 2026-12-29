@@ -6,9 +6,10 @@ from contextlib import closing
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import bilder as bi
 from .auftrag import Angaben
 from .bedeutung import Bedeutung, Fortschritt
-from .einlesen import FORMATE, lies_text, teile
+from .einlesen import FORMATE, LESER, lies_text, teile
 from .modelle import Fehler
 from .suche import rangfolge, verbinde
 from .texte import txt
@@ -17,7 +18,7 @@ BEREICH = "sammlung"
 _SCHEMA = """
 create table if not exists datei (
   id integer primary key, pfad text unique not null, pruefsumme text not null,
-  fach text not null, klasse text not null);
+  fach text not null, klasse text not null, leser integer not null default 0);
 create table if not exists aufgabe (
   id integer primary key, datei integer not null references datei(id) on delete cascade,
   nr integer not null, titel text not null, text text not null);
@@ -36,7 +37,11 @@ class Treffer:
 
     @property
     def suchtext(self) -> str:
-        return f"{self.pfad.stem} {self.titel} {self.text}"
+        return f"{self.pfad.stem} {self.titel} {bi.ohne_marken(self.text)}"
+
+    @property
+    def bilder(self) -> list[str]:
+        return bi.namen(self.text)
 
 
 @dataclass
@@ -54,12 +59,15 @@ class Sammlung:
     def __init__(self, datei: Path, bedeutung: Bedeutung | None = None):
         datei.parent.mkdir(parents=True, exist_ok=True)
         self._datei = datei
+        self.bildordner = datei.parent / "bilder"
         self._bedeutung = bedeutung
         with closing(self._db()) as db:
             db.executescript(_SCHEMA)
             # Ältere Sammlungen haben noch die Pflichtspalte „herkunft“.
             if any(z[1] == "herkunft" for z in db.execute("pragma table_info(datei)")):
                 db.execute("alter table datei drop column herkunft")
+            if not any(z[1] == "leser" for z in db.execute("pragma table_info(datei)")):
+                db.execute("alter table datei add column leser integer not null default 0")
 
     def _db(self) -> sqlite3.Connection:
         db = sqlite3.connect(self._datei)
@@ -77,9 +85,9 @@ class Sammlung:
                 fa, kl = fach or a.fach, klasse or a.klasse
                 try:
                     summe = hashlib.sha256(pfad.read_bytes()).hexdigest()
-                    alt = db.execute("select id, pruefsumme from datei where pfad = ?", (str(pfad),)).fetchone()
-                    gleich = alt is not None and alt[1] == summe
-                    aufgaben = [] if gleich else teile(lies_text(pfad))
+                    alt = db.execute("select id, pruefsumme, leser from datei where pfad = ?", (str(pfad),)).fetchone()
+                    gleich = alt is not None and alt[1] == summe and alt[2] == LESER
+                    aufgaben = [] if gleich else teile(lies_text(pfad, self.bildordner))
                 except (Fehler, OSError) as e:
                     b.fehler.append((pfad, str(e)))
                     continue
@@ -94,6 +102,7 @@ class Sammlung:
                     if gleich:
                         b.unveraendert += 1
                         continue
+                    db.execute("update datei set leser = ? where id = ?", (LESER, did))
                     db.execute("delete from aufgabe where datei = ?", (did,))
                     db.executemany("insert into aufgabe (datei, nr, titel, text) values (?, ?, ?, ?)",
                                    [(did, i, titel, text) for i, (titel, text) in enumerate(aufgaben, 1)])

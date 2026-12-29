@@ -1,5 +1,6 @@
 """Liest Text aus Arbeitsblättern und teilt ihn in Aufgaben. Alles geschieht auf diesem Computer."""
 
+import posixpath
 import re
 import shutil
 import subprocess
@@ -7,10 +8,12 @@ import sys
 import tempfile
 import zipfile
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 from lxml import etree
 
+from . import bilder as bi
 from .formeln import M, omml_nach_latex
 from .modelle import Fehler
 from .texte import txt
@@ -20,24 +23,30 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 
 
-def lies_text(pfad: Path) -> str:
+# Steigt, wenn das Lesen mehr findet als früher. Dann werden unveränderte Dateien einmal neu gelesen.
+LESER = 1
+
+
+def lies_text(pfad: Path, bildordner: Path | None = None) -> str:
+    """Text der Datei. Mit Bildordner werden die Bilder dort abgelegt und im Text als Marke vermerkt."""
     ext = pfad.suffix.lower()
     if ext == ".pdf":
-        text = _pdf(pfad)
+        text = _pdf(pfad, bildordner)
     elif ext == ".docx":
-        text = _docx(pfad)
+        text = _docx(pfad, bildordner)
     elif ext == ".pptx":
-        text = _pptx(pfad)
+        text = _pptx(pfad, bildordner)
     elif ext in (".doc", ".ppt"):
-        text = _altes_format(pfad)
+        text = _altes_format(pfad, bildordner)
     elif ext in (".md", ".txt"):
         text = pfad.read_text("utf-8", errors="replace")
     else:
         raise Fehler(txt("Das Format {endung} kann nicht gelesen werden.", endung=ext or txt("(ohne Endung)")))
     text = saeubere(text)
-    if len(re.sub(r"\W", "", text)) < 10:
+    if len(re.sub(r"\W", "", bi.ohne_marken(text, ""))) < 10:
         raise Fehler(txt("Kein lesbarer Text gefunden.") + (txt(" Wahrscheinlich ist es ein Scan; Scans werden noch nicht unterstützt.") if ext == ".pdf" else ""))
     return text
 
@@ -69,19 +78,21 @@ def teile(text: str) -> list[tuple[str, str]]:
     for i, b in enumerate(bloecke):
         t = "\n".join(b).strip()
         if t:
-            aus.append(("Vorspann" if i == 0 and len(bloecke) > 1 else re.sub(r"[#*]", "", t.split("\n")[0]).strip()[:90], t))
+            erste = next((z for z in bi.ohne_marken(t, "").split("\n") if z.strip()), "Bild")
+            aus.append(("Vorspann" if i == 0 and len(bloecke) > 1 else re.sub(r"[#*]", "", erste).strip()[:90], t))
     return aus
 
 
 # --- PDF ---
 
-def _pdf(pfad: Path) -> str:
+def _pdf(pfad: Path, bildordner: Path | None = None) -> str:
     import pdfplumber
     from pdfminer.pdfdocument import PDFPasswordIncorrect
 
     try:
         with pdfplumber.open(pfad) as pdf:
-            seiten = [_seite(s) for s in pdf.pages]
+            bilder = _pdf_bilder(pdf.pages, bildordner) if bildordner else {}
+            seiten = [_seite(s, bilder.get(i, [])) for i, s in enumerate(pdf.pages)]
     except PDFPasswordIncorrect:
         raise Fehler(txt("Diese PDF ist mit einem Kennwort geschützt.")) from None
     except Exception as e:
@@ -91,13 +102,49 @@ def _pdf(pfad: Path) -> str:
     return "\n".join(_ohne_kopf_und_fuss(seiten))
 
 
-def _seite(seite) -> list[str]:
+def _pdf_bilder(seiten, bildordner: Path) -> dict[int, list[tuple[float, float, str]]]:
+    """Je Seite (linker Rand, Mitte der Höhe, Name) der Bilder. Seitenfüllende Scans und Bilder auf jeder Seite (Logos) zählen nicht."""
+    aus: dict[int, list[tuple[float, float, str]]] = {}
+    for i, seite in enumerate(seiten):
+        gemalt = None
+        for b in seite.images[:30]:
+            kasten = (max(b["x0"], seite.bbox[0]), max(b["top"], seite.bbox[1]), min(b["x1"], seite.bbox[2]), min(b["bottom"], seite.bbox[3]))
+            breite, hoehe = kasten[2] - kasten[0], kasten[3] - kasten[1]
+            if breite < 30 or hoehe < 30 or breite * hoehe > 0.8 * seite.width * seite.height:
+                continue
+            try:
+                # Die Fläche abmalen statt die eingebettete Datei zu lesen: Das geht bei jeder Art von Bild.
+                gemalt = gemalt or seite.to_image(resolution=150).original
+                f = 150 / 72
+                name = bi.merke(gemalt.crop(tuple(round((w - seite.bbox[k % 2]) * f) for k, w in enumerate(kasten))), bildordner)
+            except Exception:  # noqa: BLE001, S112 - ein kaputtes Bild darf das Einlesen nicht verhindern
+                continue
+            if name:
+                aus.setdefault(i, []).append((kasten[0], (kasten[1] + kasten[3]) / 2, name))
+    if len(seiten) > 1:
+        ueberall = set.intersection(*({n for _, _, n in aus.get(i, [])} for i in range(len(seiten))))
+        aus = {i: [x for x in liste if x[2] not in ueberall] for i, liste in aus.items()}
+    return aus
+
+
+def _seite(seite, bilder: list[tuple[float, float, str]] = ()) -> list[str]:
     rinne = _spaltenrinne(seite)
     if rinne is None:
-        return (seite.extract_text() or "").split("\n")
+        return _mit_marken(seite, list(bilder))
     links = seite.crop((seite.bbox[0], seite.bbox[1], rinne, seite.bbox[3]))
     rechts = seite.crop((rinne, seite.bbox[1], seite.bbox[2], seite.bbox[3]))
-    return "\n".join([links.extract_text() or "", rechts.extract_text() or ""]).split("\n")
+    return _mit_marken(links, [b for b in bilder if b[0] < rinne]) + _mit_marken(rechts, [b for b in bilder if b[0] >= rinne])
+
+
+def _mit_marken(seite, bilder: list[tuple[float, float, str]]) -> list[str]:
+    """Die Zeilen der Seite, jede Bildmarke hinter der letzten Zeile, die über der Bildmitte beginnt."""
+    zeilen = (seite.extract_text() or "").split("\n")
+    if not bilder:
+        return zeilen
+    oben = [z["top"] for z in seite.extract_text_lines()]
+    for _, mitte, name in sorted(bilder, key=lambda b: -b[1]):
+        zeilen.insert(min(sum(t < mitte for t in oben), len(zeilen)), bi.marke(name))
+    return zeilen
 
 
 def _spaltenrinne(seite) -> float | None:
@@ -121,11 +168,13 @@ def _ohne_kopf_und_fuss(seiten: list[list[str]]) -> list[str]:
         return re.sub(r"\d+", "#", z.strip())
 
     voll = [[z for z in s if z.strip()] for s in seiten]
-    rand = Counter(r for s in voll if s for r in {norm(s[0]), norm(s[-1])})
+    # Bildmarken zählen nicht als Kopf- oder Fußzeile und verschieben sie auch nicht.
+    nur_text = [[i for i, z in enumerate(s) if not bi.MARKE.fullmatch(z)] for s in voll]
+    rand = Counter(r for s, t in zip(voll, nur_text, strict=True) if t for r in {norm(s[t[0]]), norm(s[t[-1]])})
     aus = []
-    for s in voll:
+    for s, t in zip(voll, nur_text, strict=True):
         for i, z in enumerate(s):
-            if i in (0, len(s) - 1) and ((len(seiten) > 1 and rand[norm(z)] > 1) or re.fullmatch(r"(Seite\s*)?\d+(\s*(/|von)\s*\d+)?", z.strip())):
+            if t and i in (t[0], t[-1]) and ((len(seiten) > 1 and rand[norm(z)] > 1) or re.fullmatch(r"(Seite\s*)?\d+(\s*(/|von)\s*\d+)?", z.strip())):
                 continue
             aus.append(z)
     return aus
@@ -133,7 +182,7 @@ def _ohne_kopf_und_fuss(seiten: list[list[str]]) -> list[str]:
 
 # --- Word ---
 
-def _absatztext(p) -> str:
+def _absatztext(p, bild: Callable[[str], str] | None = None) -> str:
     """Text eines Absatzes aus Word oder PowerPoint, mit Formeln und Platzhaltern für Bilder."""
     aus: list[str] = []
 
@@ -159,9 +208,11 @@ def _absatztext(p) -> str:
         elif t in (W + "drawing", W + "pict"):
             kasten = list(el.iter(W + "txbxContent"))
             if kasten:
-                aus.append("\n" + "\n".join(_absatztext(q) for k in kasten for q in k.iter(W + "p")) + "\n")
+                aus.append("\n" + "\n".join(_absatztext(q, bild) for k in kasten for q in k.iter(W + "p")) + "\n")
             elif any(isinstance(x.tag, str) and etree.QName(x).localname in ("pic", "imagedata") for x in el.iter()):
-                aus.append("[Bild]")
+                marken = [bild(k) for x in el.iter() if isinstance(x.tag, str) and etree.QName(x).localname in ("blip", "imagedata")
+                          and (k := x.get(R + "embed") or x.get(R + "id"))] if bild else []
+                aus.append("".join(marken) or "[Bild]")
         elif t == MC + "AlternateContent":
             wahl = el.find(MC + "Choice")
             geh_alle(wahl if wahl is not None else el)
@@ -180,7 +231,26 @@ def _xml(daten: bytes):
     return etree.fromstring(daten, etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False))
 
 
-def _docx(pfad: Path) -> str:
+def _docx_bild(pfad: Path, bildordner: Path) -> Callable[[str], str]:
+    """Aus dem Verweis in Word wird eine Bildmarke."""
+    def lies(kennung: str) -> str:
+        try:
+            with zipfile.ZipFile(pfad) as z:
+                ziele = {r.get("Id"): r.get("Target") for r in _xml(z.read("word/_rels/document.xml.rels")) if r.get("TargetMode") != "External"}
+                ziel = ziele[kennung]
+                info = z.getinfo(ziel.lstrip("/") if ziel.startswith("/") else posixpath.normpath(f"word/{ziel}"))
+                if info.file_size > bi.GROESSTE_DATEI:
+                    return "[Bild]"
+                name = bi.merke(z.read(info), bildordner)
+        except (KeyError, zipfile.BadZipFile, etree.XMLSyntaxError):
+            return "[Bild]"
+        return bi.marke(name) if name else "[Bild]"
+
+    return lies
+
+
+def _docx(pfad: Path, bildordner: Path | None = None) -> str:
+    bild = _docx_bild(pfad, bildordner) if bildordner else None
     try:
         with zipfile.ZipFile(pfad) as z:
             namen = set(z.namelist())
@@ -193,7 +263,7 @@ def _docx(pfad: Path) -> str:
     zeilen: list[str] = []
 
     def absatz(p) -> str:
-        return nummern.marke(p) + _absatztext(p)
+        return nummern.marke(p) + _absatztext(p, bild)
 
     def block(el) -> None:
         for k in el:
@@ -300,7 +370,7 @@ def _nummer(n: int, format_: str) -> str:
 
 # --- PowerPoint ---
 
-def _pptx(pfad: Path) -> str:
+def _pptx(pfad: Path, bildordner: Path | None = None) -> str:
     from pptx import Presentation
     from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
 
@@ -333,8 +403,14 @@ def _pptx(pfad: Path) -> str:
                 zeilen += _nummeriert(f.text_frame)
             elif getattr(f, "has_table", False) and f.has_table:
                 zeilen += [" | ".join(" ".join(_absatztext(p._p) for p in c.text_frame.paragraphs) for c in r.cells) for r in f.table.rows]
-            elif f.shape_type == MSO_SHAPE_TYPE.PICTURE:
-                zeilen.append("[Bild]")
+            elif f.shape_type == MSO_SHAPE_TYPE.PICTURE or (f.is_placeholder and hasattr(f, "image")):
+                name = None
+                if bildordner:
+                    try:
+                        name = bi.merke(f.image.blob, bildordner)
+                    except (KeyError, ValueError, AttributeError):
+                        pass
+                zeilen.append(bi.marke(name) if name else "[Bild]")
         seiten.append("\n".join(zeilen))
     return "\n\n".join(seiten)
 
@@ -371,7 +447,7 @@ def libreoffice() -> str | None:
     return shutil.which("soffice") or (str(mac) if mac.exists() else None)
 
 
-def _altes_format(pfad: Path) -> str:
+def _altes_format(pfad: Path, bildordner: Path | None = None) -> str:
     """.doc und .ppt werden vorher umgewandelt: mit LibreOffice oder, bei .doc auf dem Mac, mit textutil."""
     neu = pfad.suffix.lower() + "x"
     with tempfile.TemporaryDirectory(prefix="uebungsblatt-") as ordner:
@@ -390,4 +466,4 @@ def _altes_format(pfad: Path) -> str:
             raise Fehler(txt("Diese alte Datei ließ sich nicht umwandeln. Speichere sie als {neu}.", neu=neu)) from e
         if not ziel.exists():
             raise Fehler(txt("Diese alte Datei ließ sich nicht umwandeln. Speichere sie als {neu}.", neu=neu))
-        return _docx(ziel) if neu == ".docx" else _pptx(ziel)
+        return _docx(ziel, bildordner) if neu == ".docx" else _pptx(ziel, bildordner)

@@ -2,6 +2,7 @@
 // Bilder wie ein Schullogo einfach in diesen Ordner legen: #image("logo.png", width: 2cm)
 
 #import "bausteine.typ": inhalt, linien, lies-daten
+#import "zeichnen.typ": abbildungen
 
 #let daten = lies-daten()
 #let farbe = rgb("#1d4a3a")
@@ -59,6 +60,7 @@
     if not daten.loesungen {
       if a.auftrag.len() > 0 { block(sticky: true, inhalt(a.auftrag)) }
       if a.zusatz.len() > 0 { block(sticky: true, inhalt(a.zusatz)) }
+      abbildungen(a)
     }
     let teile = a.items.enumerate().map(((k, item)) => block(breakable: false, {
       set par(hanging-indent: if a.items.len() > 1 { 1.6em } else { 0pt })

@@ -117,11 +117,26 @@ def neu(
     ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
     frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
     pruefen: Pruefen = None,
+    zeichnungen: Annotated[bool, typer.Option("--zeichnungen", help="die KI darf Zahlenstrahl, Koordinatensystem, Figuren und Diagramme zeichnen lassen")] = False,
+    bild: Annotated[list[str] | None, typer.Option("--bild", help="Bild einer Aufgabe aus der Sammlung verwenden, als \"NUMMER=Beschreibung\" (mehrfach möglich)")] = None,
 ):
     """Ein neues Arbeitsblatt erzeugen."""
     e = ein.lade()
     a = _auftrag(wunsch=wunsch, fach=fach, klasse=klasse, niveau=niveaus, anzahl=anzahl, vorlagen=vorlagen, standards=standard, layout=layout)
-    _ein_blatt(e, a, aufgabe, vorschau, ja, frisch, pruefen)
+    _ein_blatt(e, a, aufgabe, vorschau, ja, frisch, pruefen, zeichnungen, bild)
+
+
+def _bilder(e: ein.Einstellungen, angaben: list[str] | None) -> list[tuple[str, str]]:
+    """Aus „NUMMER=Beschreibung“ werden Datei und Beschreibung."""
+    aus = []
+    alle = {t.id: t for t in erzeugen.sammlung(e).alle()} if angaben else {}
+    for x in angaben or []:
+        nr, _, text = x.partition("=")
+        t = alle.get(int(nr)) if nr.strip().isdecimal() else None
+        if t is None or not t.bilder or not text.strip():
+            raise Fehler(txt("--bild braucht die Nummer einer Aufgabe mit Bild und eine Beschreibung, z. B. \"3=Rechteck 4 cm mal 6 cm\". Nicht passend: {x}", x=x))
+        aus.append((t.bilder[0], text))
+    return aus
 
 
 def _auftrag(**felder) -> auftrag.BlattAuftrag:
@@ -131,12 +146,13 @@ def _auftrag(**felder) -> auftrag.BlattAuftrag:
         raise Fehler(x.errors()[0]["msg"].removeprefix("Value error, ")) from None
 
 
-def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int] | None, vorschau: bool, ja: bool, frisch: bool, pruefen: bool | None) -> None:
+def _ein_blatt(e: ein.Einstellungen, a: auftrag.BlattAuftrag, aufgabe: list[int] | None, vorschau: bool, ja: bool, frisch: bool, pruefen: bool | None,
+               zeichnungen: bool = False, bild: list[str] | None = None) -> None:
     layout = a.layout or e.layout
     dienst.pruefe_layout(e, layout)
     zugang = dienst.zugang(e, mit_schluessel=not vorschau)
     v = erzeugen.plane(e, zugang, a.wunsch, fach=a.fach or "", klasse=a.klasse or "", niveaus=auftrag.lies_niveaus(a.niveau), anzahl=a.anzahl,
-                      vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None)
+                      vorlagen=a.vorlagen, aufgaben=aufgabe or None, standards=a.standards or None, zeichnungen=zeichnungen, bilder=_bilder(e, bild))
     if erg := _frage_und_erstelle(e, v, zugang, layout, vorschau, ja, frisch, pruefen):
         _pruefhinweis(erg.werk)
 
@@ -231,6 +247,8 @@ def klassenarbeit(
     ja: Annotated[bool, typer.Option("--ja", "-j", help="ohne Rückfrage senden")] = False,
     frisch: Annotated[bool, typer.Option("--frisch", help="auch bei gleicher Anfrage neu erzeugen")] = False,
     pruefen: Pruefen = None,
+    zeichnungen: Annotated[bool, typer.Option("--zeichnungen", help="die KI darf Zahlenstrahl, Koordinatensystem, Figuren und Diagramme zeichnen lassen")] = False,
+    bild: Annotated[list[str] | None, typer.Option("--bild", help="Bild einer Aufgabe aus der Sammlung verwenden, als \"NUMMER=Beschreibung\" (mehrfach möglich)")] = None,
 ):
     """Eine Klassenarbeit mit Punkten und Notenschlüssel erzeugen."""
     e = ein.lade()
@@ -238,7 +256,8 @@ def klassenarbeit(
     dienst.pruefe_layout(e, layout or e.layout)
     zugang = dienst.zugang(e, mit_schluessel=not vorschau)
     v = erzeugen.plane(e, zugang, a.wunsch, fach=fach, klasse=klasse, niveaus=auftrag.lies_niveaus(a.niveau), anzahl=anzahl, vorlagen=vorlagen,
-                       aufgaben=aufgabe or None, standards=standard or None, art=KLASSENARBEIT, minuten=zeit, hilfsmittel=hilfsmittel)
+                       aufgaben=aufgabe or None, standards=standard or None, art=KLASSENARBEIT, minuten=zeit, hilfsmittel=hilfsmittel,
+                       zeichnungen=zeichnungen, bilder=_bilder(e, bild))
     if erg := _frage_und_erstelle(e, v, zugang, layout, vorschau, ja, frisch, pruefen):
         _pruefhinweis(erg.werk)
 
@@ -317,6 +336,18 @@ def vorbereiten(ordner: Annotated[Path, typer.Argument()] = Path(".")):
     except FileExistsError:
         raise Fehler(txt("{datei} gibt es schon.", datei=datei)) from None
     typer.echo(txt("Angelegt: {datei}\nDatei ausfüllen, dann: uebung los {ordner}", datei=datei, ordner=ordner))
+
+
+@app.command()
+@meldet
+def bild(
+    ordner: Annotated[Path, typer.Argument(help="Ordner eines Arbeitsblatts oder einer Klassenarbeit")],
+    aufgabe: Annotated[int, typer.Argument(help="Nummer der Aufgabe auf dem Blatt")],
+    datei: Annotated[Path | None, typer.Argument(help="Bilddatei; ohne Angabe wird das Bild entfernt")] = None,
+):
+    """Ein Bild bei einer Aufgabe einfügen oder entfernen. Kostet nichts."""
+    dienst.setze_bild(ein.lade(), ordner, aufgabe, datei)
+    typer.echo(txt("Gespeichert und PDFs neu gesetzt."))
 
 
 def _pruefhinweis(b: Blatt) -> None:

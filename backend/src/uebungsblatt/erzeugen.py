@@ -11,11 +11,12 @@ from typing import TypeVar
 
 from pydantic import ValidationError
 
+from . import bilder as bi
 from . import einstellungen as ein
 from . import pruefung as pr
 from .bedeutung import Bedeutung
 from .bildungsplan import finde_standards, lade, nenne_standards, waehle_plan
-from .ki import BLATT, FOLIEN, KLASSENARBEIT, Antwort, Art, Inhalt, Modell, Zugang, schaetze, schreibe_anfrage
+from .ki import BLATT, FOLIEN, KLASSENARBEIT, Antwort, Art, Inhalt, Modell, Zugang, mit_zusaetzen, schaetze, schreibe_anfrage
 from .modelle import Arbeit, Bezug, Bildungsplan, Blatt, Fehler, Foliensatz, Niveau, Pruefung
 from .sammlung import Sammlung, Treffer
 from .texte import geld, txt
@@ -42,6 +43,8 @@ class Vorhaben:
     # Modell, erwartete und höchste Kosten einer anschließenden KI-Prüfung. None, wenn es das Modell nicht gibt.
     pruefmodell: Modell | None
     pruefkosten: tuple[float, float]
+    # Dateinamen der Bilder B1, B2, … in der Anfrage
+    bilder: tuple[str, ...] = ()
 
 
 @dataclass
@@ -92,11 +95,12 @@ def waehle_vorlagen(treffer: list[Treffer], hoechstens: int) -> list[Treffer]:
     gut = [t for t in treffer if t.titel != "Vorspann" and t.wert >= treffer[0].wert * 0.3]
     gewaehlt, texte, zeichen = [], set(), 0
     for t in gut:
-        norm = re.sub(r"\W", "", t.text).lower()
-        if norm in texte or len(gewaehlt) >= hoechstens or zeichen + len(t.text) > MAX_ZEICHEN:
+        ohne = bi.ohne_marken(t.text)
+        norm = re.sub(r"\W", "", ohne).lower()
+        if norm in texte or len(gewaehlt) >= hoechstens or zeichen + len(ohne) > MAX_ZEICHEN:
             continue
         texte.add(norm)
-        zeichen += len(t.text)
+        zeichen += len(ohne)
         gewaehlt.append(t)
     return gewaehlt
 
@@ -125,7 +129,9 @@ def _waehle_modell(zugang: Zugang, id: str) -> Modell:
 
 
 def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klasse: str, niveaus: list[Niveau], anzahl: int,
-          vorlagen: int = 3, aufgaben: list[int] | None = None, standards: list[str] | None = None, art: Art = BLATT, minuten: int = 45, hilfsmittel: str = "") -> Vorhaben:
+          vorlagen: int = 3, aufgaben: list[int] | None = None, standards: list[str] | None = None, art: Art = BLATT, minuten: int = 45, hilfsmittel: str = "",
+          zeichnungen: bool = False, bilder: list[tuple[str, str]] | None = None) -> Vorhaben:
+    """bilder: (Dateiname, Beschreibung) der Bilder, die in Aufgaben verwendet werden dürfen."""
     plaene = lade(e.pfad)
     bezuege: list[Bezug] = []
     plan, fachname = None, fach
@@ -144,12 +150,14 @@ def plane(e: ein.Einstellungen, zugang: Zugang, wunsch: str, *, fach: str, klass
         gewaehlt = waehle_vorlagen(_passende(s, wunsch, klasse, fach, plan), vorlagen)
 
     rahmen = Arbeit(minuten=minuten, hilfsmittel=hilfsmittel, schluessel=e.notenschluessel) if art is KLASSENARBEIT else None
-    inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [t.text for t in gewaehlt], rahmen)
+    bilder = [(n, t.strip()) for n, t in bilder or [] if t.strip()] if art is not FOLIEN else []
+    inhalt = Inhalt(fachname, klasse, niveaus, anzahl, wunsch, bezuege, [bi.ohne_marken(t.text) for t in gewaehlt], rahmen, [t for _, t in bilder])
+    art = mit_zusaetzen(art, zeichnungen and art is not FOLIEN, len(bilder))
     # Fehlt nur das Modell für die Prüfung, soll das Erzeugen trotzdem gehen.
     modell, pruefmodell = _waehle_modell(zugang, e.modell), _finde_modell(zugang, e.pruefmodell)
     anfrage = schreibe_anfrage(inhalt, art)
     pruefkosten = pr.schaetze_vorab(e, art, anfrage, anzahl, niveaus, pruefmodell) if pruefmodell else (0.0, 0.0)
-    return Vorhaben(art, inhalt, gewaehlt, anfrage, modell, *schaetze(anfrage, art, anzahl, niveaus, modell), pruefmodell, pruefkosten)
+    return Vorhaben(art, inhalt, gewaehlt, anfrage, modell, *schaetze(anfrage, art, anzahl, niveaus, modell), pruefmodell, pruefkosten, tuple(n for n, _ in bilder))
 
 
 def _sende(zugang: Zugang, modell: Modell, anfrage: str, art: Art, anzahl: int, niveaus: list[Niveau], limit: float) -> Antwort:
@@ -188,7 +196,8 @@ def pruefe(v: Pruefvorhaben, zugang: Zugang, limit: float, neu: bool = False) ->
 
 def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Ergebnis:
     i, art = v.inhalt, v.art
-    kennung = hashlib.sha256(json.dumps([zugang.anbieter, v.modell.id, v.anfrage]).encode()).hexdigest()
+    zusatz = [art.regeln, art.schema(i.niveaus), v.bilder] if art.eigener_schluessel else []
+    kennung = hashlib.sha256(json.dumps([zugang.anbieter, v.modell.id, v.anfrage, *zusatz]).encode()).hexdigest()
     speicher = ein.datenordner() / "speicher" / f"{kennung}.json"
     if speicher.exists() and not neu:
         werk = (Foliensatz if art is FOLIEN else Blatt).model_validate_json(speicher.read_text("utf-8"))
@@ -231,11 +240,26 @@ def erzeuge(v: Vorhaben, zugang: Zugang, limit: float, neu: bool = False) -> Erg
         raise Fehler(txt("Das Modell hat zweimal keine brauchbaren Aufgaben geliefert. Ein anderes Modell oder ein klarerer Wunsch hilft meist."))
     angaben = {"titel": titel or teile[0].titel, "fach": i.fach, "klasse": i.klasse, "niveaus": i.niveaus, "wunsch": i.wunsch, "standards": i.standards,
                "vorlagen": [f"{t.pfad.name}: {t.titel}" for t in v.vorlagen], "erstellt": datetime.now().astimezone().isoformat(timespec="seconds")}
-    werk = Foliensatz(**angaben, folien=teile) if art is FOLIEN else Blatt(**angaben, aufgaben=teile, arbeit=i.arbeit)
+    if art is not FOLIEN:
+        _setze_bilder(teile, v)
+    werk = (Foliensatz(**angaben, folien=teile) if art is FOLIEN
+            else Blatt(**angaben, aufgaben=teile, arbeit=i.arbeit, bilder=list(dict.fromkeys(n for t in v.vorlagen for n in t.bilder))))
     fehlend = fehlen()
     if not fehlend:
         ein.schreibe_json(speicher, werk.model_dump())
     return Ergebnis(werk, kosten, geschaetzt, False, fehlend)
+
+
+def _setze_bilder(aufgaben: list, v: Vorhaben) -> None:
+    """Aus den Kennungen B1, B2, … der Antwort werden die Dateien mit ihren Beschreibungen."""
+    bekannt = {f"B{k}": (name, text) for k, (name, text) in enumerate(zip(v.bilder, v.inhalt.bilder, strict=True), 1)}
+    for a in aufgaben:
+        a.bild, a.bildtext = bekannt.pop(a.bildtext, ("", ""))
+
+
+def bildordner() -> Path:
+    """Die Bilder der Sammlung."""
+    return ein.datenordner() / "bilder"
 
 
 def _lies(typ: type[T], datei: Path) -> T:
@@ -295,5 +319,7 @@ def lege_ab(b: Blatt | Foliensatz, unterricht: Path) -> Path:
         except FileExistsError:
             continue
         ein.schreibe_json(ordner / quelldatei(b), b.model_dump())
+        if isinstance(b, Blatt):
+            bi.kopiere([*(a.bild for a in b.aufgaben), *b.bilder], bildordner(), ordner / "bilder")
         return ordner
     raise Fehler(txt("Es gibt schon zu viele Ordner mit dem Namen „{name}“.", name=name))

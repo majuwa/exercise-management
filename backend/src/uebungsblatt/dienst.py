@@ -3,7 +3,7 @@
 import hashlib
 from pathlib import Path
 
-from . import bildungsplan, erzeugen, praesentation, pruefung, satz
+from . import bilder, bildungsplan, erzeugen, praesentation, pruefung, satz
 from . import einstellungen as ein
 from .bedeutung import Fortschritt, still
 from .ki import BLATT, FOLIEN, Zugang, schaetze
@@ -88,6 +88,26 @@ def aendere(e: ein.Einstellungen, ordner: Path, blatt: Blatt) -> None:
     # Erst setzen, dann speichern: Bei einem Fehler bleibt der alte Stand vollständig erhalten.
     satz.setze(blatt, ordner, e.pfad, e.layout)
     ein.schreibe_json(ordner / erzeugen.BLATTDATEI, blatt.model_dump())
+
+
+def neues_bild(ordner: Path, datei: Path | bytes) -> str:
+    """Legt ein von der Lehrkraft gewähltes Bild zum Blatt und gibt seinen Namen zurück."""
+    ziel = ordner / "bilder"
+    if isinstance(datei, Path):
+        return bilder.lies_datei(datei, ziel)
+    if name := bilder.merke(datei, ziel):
+        return name
+    raise Fehler(txt("Dieses Bild lässt sich nicht lesen. Möglich sind zum Beispiel PNG und JPEG."))
+
+
+def setze_bild(e: ein.Einstellungen, ordner: Path, nummer: int, datei: Path | None) -> None:
+    """Fügt ein Bild bei einer Aufgabe ein oder nimmt es mit None wieder heraus."""
+    blatt = erzeugen.lies_blatt(ordner / erzeugen.BLATTDATEI)
+    if not 1 <= nummer <= len(blatt.aufgaben):
+        raise Fehler(txt("Aufgabe {nummer} gibt es auf diesem Blatt nicht.", nummer=nummer))
+    blatt.aufgaben[nummer - 1].bild = neues_bild(ordner, datei) if datei else ""
+    blatt.aufgaben[nummer - 1].bildtext = ""
+    aendere(e, ordner, blatt)
 
 
 def faecher() -> list[bildungsplan.FachEintrag]:
