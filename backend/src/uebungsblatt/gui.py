@@ -335,6 +335,7 @@ class Oberflaeche:
                 self.ansicht = ui.toggle([*blatt.niveaus], value=blatt.niveaus[0], on_change=self._zeige_vorschau)
                 self.mit_loesung = ui.switch(txt("Lösungen"), on_change=self._zeige_vorschau)
                 ui.button(txt("Ordner mit PDFs öffnen"), icon="folder_open", on_click=lambda: typer.launch(str(ordner))).props("no-caps")
+                als_word = ui.button(txt("Als Word speichern"), icon="description", on_click=lambda: self.arbeite(als_word, lambda: self._als_word(ordner))).props("outline no-caps")
                 with ui.button(txt("Daraus machen"), icon="auto_awesome").props("outline no-caps") as machen, ui.menu():
                     for was, name in (("gruppe", txt("Gruppe B mit anderen Zahlen")), ("nachschrieb", txt("Nachschreibarbeit") if blatt.arbeit else txt("Neue Fassung mit anderen Zahlen")),
                                       ("ueben", txt("Übungsblatt mit Checkliste")), ("einfach+woerter", txt("Einfache Sprache und Wortliste")),
@@ -605,6 +606,11 @@ class Oberflaeche:
         finally:
             d.close()
             self._zeige_verbrauch()
+
+    async def _als_word(self, ordner: Path) -> None:
+        dateien = await run.io_bound(dienst.speichere_word, ordner)
+        ui.notify(txt("Gespeichert: {dateien}", dateien=", ".join(d.name for d in dateien)), type="positive")
+        typer.launch(str(ordner))
 
     async def _leite_ab(self, ordner: Path, was: str) -> None:
         z = await run.io_bound(dienst.zugang, self.e)

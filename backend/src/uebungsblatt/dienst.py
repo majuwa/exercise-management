@@ -1,9 +1,10 @@
 """Abläufe aus mehreren Schritten, die Fenster und Kommandozeile gemeinsam nutzen. Ohne Ein- und Ausgabe."""
 
 import hashlib
+import json
 from pathlib import Path
 
-from . import bilder, bildungsplan, erzeugen, praesentation, pruefung, satz
+from . import bilder, bildungsplan, erzeugen, praesentation, pruefung, satz, word
 from . import einstellungen as ein
 from .bedeutung import Fortschritt, still
 from .ki import BLATT, FOLIEN, Zugang, schaetze
@@ -108,6 +109,30 @@ def setze_bild(e: ein.Einstellungen, ordner: Path, nummer: int, datei: Path | No
     blatt.aufgaben[nummer - 1].bild = neues_bild(ordner, datei) if datei else ""
     blatt.aufgaben[nummer - 1].bildtext = ""
     aendere(e, ordner, blatt)
+
+
+def speichere_word(ordner: Path) -> list[Path]:
+    """Schreibt Word-Dateien neben die PDFs. Eine seitdem geänderte Datei bleibt, dann entsteht eine neue daneben."""
+    blatt = erzeugen.lies_blatt(ordner / erzeugen.BLATTDATEI)
+    merkzettel = ordner / "word.json"
+    try:
+        summen = json.loads(merkzettel.read_text("utf-8"))
+    except (OSError, ValueError):
+        summen = {}
+    aus = []
+    # Erst alles berechnen, dann schreiben.
+    for name, inhalt in word.schreibe(blatt, ordner):
+        ziel, nr = ordner / name, 2
+        while ziel.exists() and hashlib.sha256(ziel.read_bytes()).hexdigest() != summen.get(ziel.name):
+            ziel, nr = ordner / f"{Path(name).stem} ({nr}).docx", nr + 1
+        try:
+            ziel.write_bytes(inhalt)
+        except OSError as x:
+            raise Fehler(txt("{datei} lässt sich nicht schreiben. Ist sie noch in Word geöffnet?", datei=ziel.name)) from x
+        summen[ziel.name] = hashlib.sha256(inhalt).hexdigest()
+        aus.append(ziel)
+    ein.schreibe_json(merkzettel, summen)
+    return aus
 
 
 def faecher() -> list[bildungsplan.FachEintrag]:

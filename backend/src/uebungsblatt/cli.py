@@ -403,6 +403,14 @@ def sprache(ordner: FertigerOrdner,
     _leite_ab(ordner, "+".join(w for w, an in (("einfach", einfach), ("woerter", woerter)) if an), vorschau, ja)
 
 
+@app.command()
+@meldet
+def word(ordner: FertigerOrdner):
+    """Ein Arbeitsblatt oder eine Klassenarbeit als Word-Dateien speichern. Kostet nichts."""
+    for p in dienst.speichere_word(ordner):
+        typer.echo(p)
+
+
 def _pruefhinweis(b: Blatt) -> None:
     if b.arbeit:
         typer.echo(punktezeile(b))

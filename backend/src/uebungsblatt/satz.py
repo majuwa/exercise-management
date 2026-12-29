@@ -156,6 +156,17 @@ def _setze_folien(s: Foliensatz, **optionen):
         return _typst([q / EINGEBAUT, q / "folien"], "folien", [auftrag], **optionen)[0]
 
 
+def zeichnung_png(figur: dict) -> bytes:
+    """Eine einzelne Zeichnung als Bild, für Programme ohne Typst. Gezeichnet wird nur hier und im Layout."""
+    with as_file(files("uebungsblatt") / "layouts" / EINGEBAUT / "zeichnen.typ") as quelle, tempfile.TemporaryDirectory(prefix="uebungsblatt-") as tmp:
+        shutil.copyfile(quelle, Path(tmp) / "zeichnen.typ")
+        (Path(tmp) / "daten.json").write_text(json.dumps(figur), "utf-8")
+        (Path(tmp) / HAUPTDATEI).write_text('#import "zeichnen.typ": zeichne\n#set page(width: auto, height: auto, margin: 2pt)\n'
+                                            '#set text(font: ("Helvetica Neue", "Arial", "Liberation Sans", "Libertinus Serif"), lang: "de")\n'
+                                            '#zeichne(json("daten.json"))\n', "utf-8")
+        return typst.compile(Path(tmp) / HAUPTDATEI, root=Path(tmp), format="png", ppi=200)
+
+
 def folien_pdf(s: Foliensatz) -> bytes:
     return _setze_folien(s)
 

@@ -301,5 +301,8 @@
   "Nur Wortliste": "Word list only",
   "Senden": "Send",
   "Die KI arbeitet …": "The AI is working …",
-  "Neues Blatt aus diesem machen": "Make a new sheet from this one"
+  "Neues Blatt aus diesem machen": "Make a new sheet from this one",
+  "{datei} lässt sich nicht schreiben. Ist sie noch in Word geöffnet?": "{datei} cannot be written. Is it still open in Word?",
+  "Als Word speichern": "Save as Word",
+  "Gespeichert: {dateien}": "Saved: {dateien}"
 }
