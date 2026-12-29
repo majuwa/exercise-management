@@ -3,15 +3,17 @@
 import hashlib
 import sqlite3
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .auftrag import Angaben
+from .bedeutung import Bedeutung, Fortschritt
 from .einlesen import FORMATE, lies_text, teile
 from .modelle import Fehler
-from .suche import rangfolge
+from .suche import rangfolge, verbinde
 from .texte import txt
 
+BEREICH = "sammlung"
 _SCHEMA = """
 create table if not exists datei (
   id integer primary key, pfad text unique not null, pruefsumme text not null,
@@ -32,6 +34,10 @@ class Treffer:
     text: str
     wert: float = 0
 
+    @property
+    def suchtext(self) -> str:
+        return f"{self.pfad.stem} {self.titel} {self.text}"
+
 
 @dataclass
 class Bericht:
@@ -45,9 +51,10 @@ class Bericht:
 
 
 class Sammlung:
-    def __init__(self, datei: Path):
+    def __init__(self, datei: Path, bedeutung: Bedeutung | None = None):
         datei.parent.mkdir(parents=True, exist_ok=True)
         self._datei = datei
+        self._bedeutung = bedeutung
         with closing(self._db()) as db:
             db.executescript(_SCHEMA)
             # Ältere Sammlungen haben noch die Pflichtspalte „herkunft“.
@@ -112,7 +119,16 @@ class Sammlung:
 
     def suche(self, frage: str, fach: str = "", klasse: str = "") -> list[Treffer]:
         alle = self.alle(fach, klasse)
-        return [Treffer(**{**alle[i].__dict__, "wert": w}) for i, w in rangfolge(frage, [f"{t.pfad.stem} {t.titel} {t.text}" for t in alle])]
+        texte = [t.suchtext for t in alle]
+        rang = rangfolge(frage, texte)
+        if self._bedeutung:
+            rang = verbinde(rang, self._bedeutung.naehe(BEREICH, frage, texte))
+        return [replace(alle[i], wert=w) for i, w in rang]
+
+    def gleiche_bedeutung_ab(self, fortschritt: Fortschritt) -> None:
+        """Bereitet die Suche nach Bedeutung für alle Aufgaben vor."""
+        if self._bedeutung:
+            self._bedeutung.gleiche_ab(BEREICH, [t.suchtext for t in self.alle()], fortschritt)
 
 
 def _dateien(pfade: list[Path]):

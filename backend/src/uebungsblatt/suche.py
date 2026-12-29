@@ -1,7 +1,7 @@
-"""Findet passende Aufgaben und Standards ohne KI und ohne Netz.
+"""Findet passende Aufgaben und Standards auf diesem Computer.
 
-Verglichen werden Wortstämme und Teile zusammengesetzter Wörter. So passt „Bruchrechnung“ zu „Brüche addieren“
-und „Dezimalbruch“ zu „Bruch“, obwohl kein Wort gleich ist.
+Immer verglichen werden Wortstämme und Teile zusammengesetzter Wörter. So passt „Bruchrechnung“ zu „Brüche addieren“
+und „Dezimalbruch“ zu „Bruch“, obwohl kein Wort gleich ist. Dazu kann die Ähnlichkeit der Bedeutung aus bedeutung.py kommen.
 """
 
 import math
@@ -57,3 +57,17 @@ def rangfolge(frage: str, texte: Sequence[str]) -> list[tuple[int, float]]:
         for i, n in enumerate(tf):
             werte[i] += idf * n * 2.2 / (n + 1.2 * (0.25 + 0.75 * dok[i].total() / mittel))
     return sorted(((i, w) for i, w in enumerate(werte) if w > 0), key=lambda x: (-x[1], x[0]))
+
+
+# Die Bedeutung zählt mehr. Die Wörter helfen bei Namen und Fachbegriffen, die das Sprachmodell nicht kennt.
+ANTEIL_BEDEUTUNG = 0.8
+# Darunter ist die Ähnlichkeit Zufall.
+MINDESTWERT = 0.1
+
+
+def verbinde(worte: list[tuple[int, float]], bedeutung: Sequence[float]) -> list[tuple[int, float]]:
+    """Eine Rangfolge aus der Wortsuche und der Nähe der Bedeutung (0 bis 1 je Text)."""
+    bester = worte[0][1] if worte else 1
+    wort = dict(worte)
+    werte = [ANTEIL_BEDEUTUNG * b + (1 - ANTEIL_BEDEUTUNG) * wort.get(i, 0) / bester for i, b in enumerate(bedeutung)]
+    return sorted(((i, w) for i, w in enumerate(werte) if w >= MINDESTWERT), key=lambda x: (-x[1], x[0]))

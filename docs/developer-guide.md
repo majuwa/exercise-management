@@ -37,7 +37,7 @@ On Linux, start the real app with `uv run uebung start --browser`, unless GTK or
 3. **The model returns data, not a document.** It fills a JSON schema with tasks and solutions. Our layout turns it into a PDF. That keeps answers short, lets teachers edit single tasks and lets schools change the look.
 4. **Do not trust the answer.** Each task is validated, simple arithmetic is recalculated with exact fractions, and unknown formulas are shown as text instead of being guessed. A wrong result is reported in the interface and on the solution sheet, but does not block anything. The teacher decides.
 
-The reasons for the chosen tools (Typst, NiceGUI, local search) and the rejected alternatives are in the [design document](../openspec/changes/add-python-backend/design.md).
+The reasons for the chosen tools and the rejected alternatives are in two design documents: [Typst, NiceGUI, reading files](../openspec/changes/add-python-backend/design.md) and [search by meaning](../openspec/changes/add-local-semantic-search/design.md).
 
 ## Architecture
 
@@ -57,6 +57,7 @@ flowchart TD
     sammlung[sammlung.py]
     einlesen[einlesen.py]
     suche[suche.py]
+    bedeutung[bedeutung.py]
     bildungsplan[bildungsplan.py]
     ki[ki.py]
     satz[satz.py]
@@ -84,7 +85,8 @@ Two rules are tested in `tests/test_aufbau.py`: nothing below the interfaces imp
 | `ki.py` | Prompt, JSON schema, cost estimate, Eden AI and OpenRouter |
 | `sammlung.py` | The collection of tasks in SQLite |
 | `einlesen.py` | Text from PDF, DOCX, DOC, PPTX, PPT, MD and TXT, split into tasks |
-| `suche.py` | Local ranking (BM25 over word stems and parts of compounds) |
+| `suche.py` | Word search (BM25 over word stems and parts of compounds), and combining it with the search by meaning |
+| `bedeutung.py` | Search by meaning: download the language model, compute and store vectors |
 | `bildungsplan.py` | Load the curriculum from the ministry's website, choose standards |
 | `auftrag.py` | `uebung.toml`: details for a folder and a list of worksheets |
 | `satz.py`, `layouts/` | Worksheet to PDF or PNG with Typst |
@@ -117,8 +119,8 @@ sequenceDiagram
   D-->>UI: result and folder
 ```
 
-- **Choosing.** `rangfolge` ranks tasks and standards against the request. Automatically, at most three tasks (4,000 characters together) and three standards are used. In the window the teacher can tick others.
-- **Retrieval, not embeddings.** This is the idea of RAG with a local word search. It costs nothing and works offline, but it does not find synonyms.
+- **Choosing.** `rangfolge` ranks tasks and standards against the request by their words. If the search by meaning is on, `verbinde` combines this with the similarity from `Bedeutung.naehe`. Automatically, at most three tasks (4,000 characters together) and three standards are used. In the window the teacher can tick others.
+- **Local retrieval.** This is the idea of RAG: only the best matches go to the paid model. The search by meaning uses EmbeddingGemma 2 (text part, 4 bit) in ONNX Runtime inside the app. It is off by default. Without the model, the word search works alone, but does not find synonyms.
 - **Price.** `schaetze` returns an expected and a highest price. The highest price must fit into what is left of the monthly limit. Otherwise nothing is sent.
 - **Checking.** `lies_antwort` validates each task alone, so one broken task does not lose the others. Broken tasks are dropped and requested once more. The raw answer is not stored; to debug a bad one, log `a.text` in `erzeuge`.
 - **Typesetting.** A layout is a folder with `layout.typ`. It is copied to a temporary folder together with `daten.json`, and Typst may read only that folder.
@@ -132,6 +134,8 @@ sequenceDiagram
 | `~/Unterricht/layouts/<name>/` | Custom layouts |
 | Data folder: `einstellungen.json` | Settings |
 | Data folder: `sammlung.sqlite` | Text of the tasks with path, checksum, subject and class |
+| Data folder: `modelle/` | The language model for the search by meaning, about 210 MB |
+| Data folder: `vektoren.sqlite` | One vector for each task and standard, by hash of the text. A cache: it can be deleted and is filled again. |
 | Data folder: `speicher/` | Finished worksheets by hash of provider, model and request text. Incomplete ones are not stored. |
 | Data folder: `kosten.jsonl` | One line per paid call |
 | Keychain, service `uebungsblatt` | API keys |
@@ -150,6 +154,7 @@ Keep these when you change something:
 - Only tasks chosen as templates are sent, and the interface shows them first. The app does not judge copyright; the teacher does.
 - Text from files or the model reaches Typst only as data in `daten.json`. Formulas pass through `latex_nach_typst`, which rejects everything it does not know, because its result is evaluated.
 - The window is a local web page. It listens on `127.0.0.1` only, refuses other host names and opens only with a random key created at each start.
+- The search by meaning sends no text. The only request goes to `huggingface.co` to download the model from a fixed revision, and each file is checked with SHA-256.
 - Eden AI is called at its EU address, and only models with an EU region are offered. OpenRouter requests carry `data_collection: deny`.
 - Expected problems raise `Fehler` with one sentence for the teacher. Anything else is a bug and may crash.
 
@@ -166,6 +171,10 @@ Keep these when you change something:
 5. Add a test like `test_openrouter_ohne_datensammler`.
 
 The settings window, `uebung einstellen` and `UEBUNGSBLATT_<NAME>_KEY` then work without further changes.
+
+**Change the language model.** Edit `MODELL` in `bedeutung.py`: name, revision, sizes, checksums and the texts placed before requests and tasks. The model must accept `input_ids` and `attention_mask` and return `sentence_embedding`. A new name makes the app compute all vectors again. `unten` and `oben` depend on the model, because each one spreads its similarities differently. Set them so that wrong matches fall below `unten`, and compare with `uv run python tests/suchqualitaet.py`.
+
+**Change what is compared.** `suchtext` in `sammlung.py` and `_suchtext` in `bildungsplan.py` are the texts for both searches. Changed texts get new vectors on the next search.
 
 **Change the prompt.** Edit `REGELN` or `schreibe_anfrage` in `ki.py`. Both are part of the price. Old answers stay valid in the cache when only `REGELN` changes, because the hash covers the request but not the rules. Delete `speicher/` to test a new version.
 
@@ -187,9 +196,11 @@ New features and changed behaviour are planned with OpenSpec first, fixes are no
 | `test_kern.py` | Search, curriculum, recalculation, requests, layouts |
 | `test_ablauf.py` | Whole path through the command line |
 | `test_gui.py` | Whole path through the window by simulated clicks |
+| `test_bedeutung.py` | Search by meaning with a simulated language model |
 | `test_sprache.py` | Complete translations, switching the language |
 | `test_aufbau.py` | Direction of imports, nothing is paid for a missing layout |
 | `fenster.py` | Opens the real window. Run by hand or by CI on macOS |
+| `suchqualitaet.py`, `suchproben.py` | Measures both searches with the real language model. Run by hand, needs the internet |
 | `demo.py`, `bilder.py` | Demo and the screenshots of the manual |
 
 Tests never use the network or a real key. `FalscherAnbieter` in `conftest.py` plays the AI and records what was sent. Sample files are in `tests/fixtures/`.
@@ -210,6 +221,7 @@ Restart the demo and add `en` to the last command for the English pictures.
 
 - No call with a real key has been made, so quality and true cost are unknown. Tests use a simulated provider. For a first call, set a low limit at the provider and with `uebung einstellen --limit 1`, look at the request with `uebung neu … --vorschau`, then compare the cost shown with the provider's own figures.
 - Reading and search have been tested with small sample files, not with a teacher's real collection.
+- The search by meaning was measured with tasks and requests written for this purpose, on Linux. In that test the best task was right in 78 % of requests, with words alone in 28 %. Speed and memory on a Mac have not been measured.
 - Scans, images and drawings are not read.
 - Curriculum versions that exist only as PDF cannot be loaded. The import depends on the structure of the ministry's website.
 - There is no Mac app bundle and no Canva import.
@@ -224,7 +236,8 @@ Restart the demo and add `en` to the last command for the English pictures.
 | `auftrag` in a task | instruction for the pupils |
 | Bildungsplan, Fassung | curriculum, version (V1, V2, V3.0) |
 | Bezug | reference to a standard, such as 3.1.1 (16) |
-| Bereich | area of the curriculum |
+| Bedeutung | meaning; the search by meaning |
+| Bereich | area of the curriculum; in `bedeutung.py` the group a vector belongs to |
 | Dienst | service |
 | `ein` | alias for the module `einstellungen`; in `ki.py` input tokens, with `aus` for output tokens |
 | einlesen | read in, import |
@@ -232,6 +245,7 @@ Restart the demo and add `en` to the last command for the English pictures.
 | `f`, `l` in `Item` | question (Frage), solution (Lösung) |
 | Fehler | expected error with a message for the user |
 | `grenze` | limit of output tokens |
+| `naehe` | similarity of meaning, 0 to 1 |
 | Lücke, Zeilen | gap to fill in (`___`), writing lines |
 | Niveau G, M, E | level: basic, middle, advanced |
 | `plane`, `schaetze`, `frage`, `setze` | plan, estimate the price, ask the model, typeset |

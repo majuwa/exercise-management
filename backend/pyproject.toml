@@ -9,10 +9,13 @@ dependencies = [
   "keyring>=25",
   "lxml>=5",
   "nicegui>=4.2,<5",
+  "numpy>=2",
+  "onnxruntime>=1.23",
   "pdfplumber>=0.11",
   "pydantic>=2.8",
   "python-pptx>=1.0",
   "pywebview>=6",
+  "tokenizers>=1.0,<2",
   "typer>=0.15",
   "typst>=0.13",
 ]

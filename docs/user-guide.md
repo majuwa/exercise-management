@@ -22,7 +22,7 @@ This is how a worksheet is made:
 4. **Creation:** The AI writes new tasks with solutions. Your tasks serve as examples.
 5. **Checking:** You look at the worksheet, improve single tasks and print the PDFs.
 
-Reading, searching and making PDFs happen on your Mac. A request goes to the AI only when you create a worksheet.
+Reading, searching and making PDFs happen on your Mac, also with the [search by meaning](#5-turn-on-search-by-meaning-optional). A request goes to the AI only when you create a worksheet.
 
 ## What you need
 
@@ -63,7 +63,7 @@ The app opens in its own window. Keep the Terminal open while you use it. Next t
 ![The window on first start, already in English](bilder/en/1-start.png)
 
 - **Update:** `uv tool upgrade uebungsblatt`
-- **Remove:** `uv tool uninstall uebungsblatt`. Your worksheets are kept. The texts of your collection in `~/Library/Application Support/uebungsblatt-cli` and the key in the keychain also stay until you delete them.
+- **Remove:** `uv tool uninstall uebungsblatt`. Your worksheets are kept. The texts of your collection and the language model in `~/Library/Application Support/uebungsblatt-cli` and the key in the keychain also stay until you delete them.
 
 ## Set up once
 
@@ -103,11 +103,20 @@ For OpenRouter, you find the keys at [openrouter.ai/keys](https://openrouter.ai/
 
 The app splits each file into single tasks. Your files stay where they are and are not changed. If you add or change files later, read the folder in again. Deleted files stay in the collection. To remove them, use `uebung entfernen` in the Terminal, followed by the path of the file or folder.
 
+### 5. Turn on search by meaning (optional)
+
+Normally the app compares words. "Wahrscheinlichkeit" (probability) then does not find a task about throwing dice. The search by meaning finds it.
+
+1. Go to **Settings** and click **Load and turn on** under **Search by meaning**.
+2. Wait until the message "Search by meaning is on" appears. The app loads a language model of about 210 MB and prepares your collection and the curricula. With a large collection this takes a few minutes.
+
+It works on your Mac, free of charge and later without internet. Reading in files takes a little longer. While you use it, the app needs about 700 MB of memory. **Turn off and delete the language model** frees the space again.
+
 ## Create a worksheet
 
 ### 1. Describe it
 
-Click **New sheet** and write what you want under **What do you want to create?**. Write in German, because the app compares your words with your worksheets and the curriculum. A clear topic helps, for example "Bruchrechnung, Thema Fußball" (fractions, topic football). Choose the subject, the class, the number of tasks and the levels. Then click **Find matches**.
+Click **New sheet** and write what you want under **What do you want to create?**. Write in German, because the app compares your description with your worksheets and the curriculum. A clear topic helps, for example "Bruchrechnung, Thema Fußball" (fractions, topic football). Choose the subject, the class, the number of tasks and the levels. Then click **Find matches**.
 
 ![Entering a request](bilder/en/4-wunsch.png)
 
@@ -158,6 +167,7 @@ You find earlier worksheets in the app under **Worksheets** on the left, and in 
 ## Privacy and copyright
 
 - **Only this is sent to the AI:** your description, subject, class, levels, number of tasks, the ticked standards and templates, and fixed rules for the AI. If tasks are missing and the app asks again, it also sends the titles of the finished tasks. Everything goes to the service you chose.
+- **The search by meaning sends nothing.** Only the language model is downloaded once, from huggingface.co.
 - **Do not write anything about pupils in the description.** Before you create a worksheet, check under **What is sent?** whether the templates contain names. The app does not remove them.
 - **Copyright:** The app does not check whether you may send a template to an AI. You decide this, for example for pages from a textbook. Only tick what you are allowed to send.
 - **Eden AI:** The app uses Eden AI's EU address and only offers models that Eden AI lists as available in the EU. **OpenRouter:** The app requires providers that, according to OpenRouter, do not store your input for their own purposes. They may be outside the EU.
@@ -182,7 +192,8 @@ If a request could exceed the monthly limit, it is not sent. You can see what yo
 | "No readable text found" | The file is probably a scan or photo. The app cannot read these yet. |
 | A file is missing, and there is no message. | The app only reads PDF, Word, PowerPoint and text. It skips other files such as photos or Pages documents. Save Pages documents as PDF. |
 | An old `.ppt` file is not read. | Install [LibreOffice](https://www.libreoffice.org) or save the file as `.pptx`. |
-| My task is not offered as a template. | Check subject and class under **Collection**. The subject must be `Mathematik` or `M`, not "Mathe" or "Maths". Use a word in your description that appears in the task. |
+| My task is not offered as a template. | Check subject and class under **Collection**. The subject must be `Mathematik` or `M`, not "Mathe" or "Maths". Use a word in your description that appears in the task, or turn on the [search by meaning](#5-turn-on-search-by-meaning-optional). |
+| "The language model cannot be loaded" | Check the internet connection and click **Load and turn on** again. A school network may block huggingface.co. Then try it at home. |
 | "did not accept the key" | Copy the key again. Check that the right service is chosen in the app. |
 | My subject is not in the list. | Some versions exist only as PDF. They cannot be loaded yet. |
 
@@ -210,6 +221,7 @@ uebung neu "Bruchrechnung, Thema Fußball" --fach M --klasse 6
 | `uebung plan suchen "Flächeninhalt" --fach M` | searches for standards |
 | `uebung pdf FOLDER` | makes the PDFs of a worksheet again |
 | `uebung einstellen --sprache en` | shows messages in English. The commands stay German. |
+| `uebung einstellen --suche lokal` | turns on the search by meaning; `--suche wort` turns it off |
 | `uebung modelle` | shows AI models with prices |
 | `uebung einstellen --modell NAME` | chooses another model |
 | `uebung einstellen --ordner FOLDER` | keeps worksheets, curricula and layouts somewhere other than `~/Unterricht`. You have to move existing files yourself. |

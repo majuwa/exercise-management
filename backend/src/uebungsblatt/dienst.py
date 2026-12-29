@@ -4,8 +4,10 @@ from pathlib import Path
 
 from . import bildungsplan, erzeugen, satz
 from . import einstellungen as ein
+from .bedeutung import Fortschritt, still
 from .ki import Zugang
 from .modelle import Bildungsplan, Blatt, Fehler
+from .sammlung import Bericht
 from .texte import txt
 
 
@@ -42,8 +44,43 @@ def faecher() -> list[bildungsplan.FachEintrag]:
     return bildungsplan.lies_faecher(bildungsplan.netz()(bildungsplan.LISTE))
 
 
-def lade_plan(e: ein.Einstellungen, fach: bildungsplan.FachEintrag) -> Bildungsplan:
+def lade_plan(e: ein.Einstellungen, fach: bildungsplan.FachEintrag, fortschritt: Fortschritt = still) -> Bildungsplan:
     """Holt einen Fachplan und legt ihn im Unterrichtsordner ab."""
     plan = bildungsplan.importiere(fach, bildungsplan.netz())
     bildungsplan.speichere(plan, e.pfad)
+    if b := erzeugen.bedeutung(e):
+        bildungsplan.gleiche_bedeutung_ab(plan, b, fortschritt)
     return plan
+
+
+def lies_ein(e: ein.Einstellungen, pfade: list[Path], fach: str | None = None, klasse: str | None = None, fortschritt: Fortschritt = still) -> Bericht:
+    """Liest Dateien in die Sammlung ein und bereitet die Suche nach Bedeutung vor."""
+    s = erzeugen.sammlung(e)
+    b = s.einlesen(pfade, fach, klasse)
+    s.gleiche_bedeutung_ab(fortschritt)
+    return b
+
+
+def entferne(e: ein.Einstellungen, pfad: Path) -> int:
+    """Nimmt Dateien aus der Sammlung, samt ihren Vektoren."""
+    s = erzeugen.sammlung(e)
+    zahl = s.entfernen(pfad)
+    s.gleiche_bedeutung_ab(still)
+    return zahl
+
+
+def stelle_suche_ein(e: ein.Einstellungen, suche: str, fortschritt: Fortschritt = still) -> ein.Einstellungen:
+    """Schaltet die Suche nach Bedeutung ein (Modell laden, alles Vorhandene vorbereiten) oder aus (Platz freigeben)."""
+    neu = e.model_copy(update={"suche": suche})
+    b = erzeugen.gemerkte_bedeutung()
+    if suche == "lokal":
+        b.lade_modell(fortschritt)
+        erzeugen.sammlung(neu).gleiche_bedeutung_ab(fortschritt)
+        for plan in bildungsplan.lade(neu.pfad):
+            bildungsplan.gleiche_bedeutung_ab(plan, b, fortschritt)
+        ein.speichere(neu)
+    else:
+        # Erst umstellen, damit keine Suche mehr nach dem Modell greift.
+        ein.speichere(neu)
+        b.loesche()
+    return neu

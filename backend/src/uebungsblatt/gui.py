@@ -13,6 +13,7 @@ from . import bildungsplan, dienst, erzeugen, satz
 from . import einstellungen as ein
 from .ki import ANBIETER, Zugang
 from .modelle import NIVEAUS, Aufgabe, Blatt, Fehler, Item
+from .sammlung import Treffer
 from .texte import SPRACHEN, geld, lesebericht, setze_sprache, txt
 
 KLASSEN = ["5", "6", "7", "8", "9", "10"]
@@ -90,6 +91,16 @@ class Oberflaeche:
         finally:
             self.beschaeftigt = False
             knopf.props(remove="loading")
+
+    async def _mit_fortschritt(self, anzeige: ui.label, f: Callable, *werte):
+        """Führt f nebenher aus und zeigt, wie weit es ist."""
+        stand = {"text": ""}
+        uhr = ui.timer(0.3, lambda: anzeige.set_text(stand["text"]))
+        try:
+            return await run.io_bound(f, *werte, lambda text: stand.update(text=text))
+        finally:
+            uhr.cancel()
+            anzeige.set_text("")
 
     # --- Neues Blatt ---
 
@@ -363,7 +374,7 @@ class Oberflaeche:
         self.suchfeld = ui.input(txt("Sammlung durchsuchen"), on_change=self._zeige_sammlung).props("debounce=250 clearable").classes("w-full")
         spalten = [("titel", txt("Aufgabe")), ("datei", txt("Datei")), ("fach", txt("Fach")), ("klasse", txt("Klasse"))]
         self.tabelle = ui.table(columns=[{"name": n, "label": t, "field": n, "align": "left"} for n, t in spalten], rows=[], row_key="id", pagination=25).classes("w-full")
-        self._zeige_sammlung()
+        self._zeige_treffer(erzeugen.sammlung(self.e).alle())
 
     async def _waehle_ordner(self) -> None:
         import webview
@@ -374,13 +385,22 @@ class Oberflaeche:
     async def _lies_ein(self) -> None:
         if not (self.quelle.value or "").strip():
             raise Fehler(txt("Bitte einen Ordner oder eine Datei angeben."))
-        b = await run.io_bound(erzeugen.sammlung(self.e).einlesen, [Path(self.quelle.value.strip())], (self.quellfach.value or "").strip() or None, self.quellklasse.value)
+        b = await self._mit_fortschritt(self.lesebericht, dienst.lies_ein, self.e, [Path(self.quelle.value.strip())], (self.quellfach.value or "").strip() or None, self.quellklasse.value)
         self.lesebericht.text = "\n".join([*lesebericht(b), *(f"{p.name}: {t}" for p, t in b.fehler)])
-        self._zeige_sammlung()
+        await self._zeige_sammlung()
 
-    def _zeige_sammlung(self) -> None:
+    async def _zeige_sammlung(self) -> None:
         s, suche = erzeugen.sammlung(self.e), (self.suchfeld.value or "").strip()
-        treffer = s.suche(suche) if suche else s.alle()
+        try:
+            treffer = await run.io_bound(s.suche, suche) if suche else s.alle()
+        except Fehler as x:
+            melde_fehler(str(x))
+            return
+        # Beim Tippen kann eine ältere Suche später fertig werden als eine neuere.
+        if suche == (self.suchfeld.value or "").strip():
+            self._zeige_treffer(treffer)
+
+    def _zeige_treffer(self, treffer: list[Treffer]) -> None:
         self.tabelle.rows = [{"id": t.id, "titel": t.titel, "datei": t.pfad.name, "fach": t.fach, "klasse": t.klasse} for t in treffer[:500]]
         self.tabelle.update()
 
@@ -401,6 +421,12 @@ class Oberflaeche:
                 laden = ui.button(txt("Laden"), on_click=lambda: self.arbeite(laden, self._lade_plan)).props("no-caps")
                 laden.bind_enabled_from(self.planwahl, "value", bool)
             self.planbericht = ui.label(txt("Der Wortlaut kommt von bildungsplaene-bw.de. Das kostet nichts.")).classes("text-caption text-grey-7 whitespace-pre-wrap")
+        with ui.card().classes("w-full"):
+            ui.label(txt("Suche nach Bedeutung")).classes("font-bold")
+            ui.label(txt("Findet auch Aufgaben und Standards, in denen kein Wort aus deinem Wunsch steht. Dafür wird einmal ein Sprachmodell geladen (etwa 210 MB). Es arbeitet auf diesem Computer, ohne Kosten und ohne deine Texte zu senden.")).classes("text-caption text-grey-7")
+            self.suchknopf = ui.button(on_click=lambda: self.arbeite(self.suchknopf, self._schalte_suche)).props("outline no-caps").mark("suche-schalten")
+            self.suchstand = ui.label().classes("text-caption text-grey-7")
+            self._zeige_suchart()
         with ui.card().classes("w-full"):
             ui.label(txt("KI-Zugang")).classes("font-bold")
             anbieter = ui.radio({k: v[0] for k, v in ANBIETER.items()}, value=self.e.anbieter).props("inline")
@@ -429,6 +455,17 @@ class Oberflaeche:
             ui.button(txt("Speichern"), on_click=speichern).props("no-caps")
         self._zeige_verbrauch()
 
+    def _zeige_suchart(self) -> None:
+        self.suchknopf.text = txt("Ausschalten und Sprachmodell löschen") if erzeugen.bedeutung(self.e) else txt("Laden und einschalten")
+
+    async def _schalte_suche(self) -> None:
+        ziel = "wort" if erzeugen.bedeutung(self.e) else "lokal"
+        self.e = await self._mit_fortschritt(self.suchstand, dienst.stelle_suche_ein, self.e, ziel)
+        self._zeige_suchart()
+        self._veraltet()
+        await self._zeige_sammlung()
+        ui.notify(txt("Die Suche nach Bedeutung ist an.") if ziel == "lokal" else txt("Die Suche nach Bedeutung ist aus."), type="positive")
+
     def _wechsle_sprache(self) -> None:
         if self.sprachwahl.value == self.e.sprache:
             return
@@ -452,7 +489,7 @@ class Oberflaeche:
         self.planbericht.text = txt("{zahl} Fachpläne verfügbar.", zahl=len(self.eintraege))
 
     async def _lade_plan(self) -> None:
-        p = await run.io_bound(dienst.lade_plan, self.e, self.eintraege[self.planwahl.value])
+        p = await self._mit_fortschritt(self.planbericht, dienst.lade_plan, self.e, self.eintraege[self.planwahl.value])
         self._zeige_faecher()
         self.planbericht.text = "\n".join([txt("{fach} ({version}): {zahl} Standards geladen.", fach=p.fach, version=p.version, zahl=sum(len(b.standards) for b in p.bereiche)), *(f"{m.ort}: {m.text}" for m in p.meldungen)])
 

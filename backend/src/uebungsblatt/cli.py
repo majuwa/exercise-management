@@ -2,6 +2,7 @@
 
 import contextlib
 import functools
+import sys
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -39,6 +40,7 @@ def meldet(f):
         try:
             return f(*a, **k)
         except Fehler as e:
+            _zeige_fortschritt("")
             typer.secho(str(e), fg="red", err=True)
             raise typer.Exit(1) from None
 
@@ -53,11 +55,18 @@ def einlesen(
     klasse: Annotated[str | None, typer.Option("--klasse", "-k")] = None,
 ):
     """Arbeitsblätter in die Sammlung aufnehmen oder aktualisieren."""
-    b = erzeugen.sammlung(ein.lade()).einlesen(pfade, fach, klasse)
+    b = dienst.lies_ein(ein.lade(), pfade, fach, klasse, _zeige_fortschritt)
     _zeige_bericht(b)
 
 
+def _zeige_fortschritt(text: str) -> None:
+    # Im Terminal eine Zeile, die sich erneuert. In eine Datei umgeleitet stört sie nur.
+    if sys.stderr.isatty():
+        typer.echo(f"\r\033[K{text}", nl=False, err=True)
+
+
 def _zeige_bericht(b) -> None:
+    _zeige_fortschritt("")
     typer.echo("\n".join(lesebericht(b)))
     for pfad, text in b.fehler:
         typer.secho(f"  {pfad.name}: {text}", fg="yellow")
@@ -84,7 +93,7 @@ def sammlung(suche: Annotated[str, typer.Argument(help="Suchbegriff; leer zeigt 
 @meldet
 def entfernen(pfad: Path):
     """Datei oder Ordner aus der Sammlung nehmen. Die Dateien selbst bleiben."""
-    typer.echo(txt("{zahl} Dateien aus der Sammlung entfernt.", zahl=erzeugen.sammlung(ein.lade()).entfernen(pfad)))
+    typer.echo(txt("{zahl} Dateien aus der Sammlung entfernt.", zahl=dienst.entferne(ein.lade(), pfad)))
 
 
 @app.command()
@@ -169,7 +178,7 @@ def los(
     blaetter = [b.model_copy(update={"fach": b.fach or a.fach, "klasse": b.klasse or a.klasse}) for b in a.blatt]
     if any(not b.fach for b in blaetter):
         raise Fehler(txt("In {datei} fehlt das Fach.", datei=datei))
-    _zeige_bericht(erzeugen.sammlung(e).einlesen([ordner], None, None))
+    _zeige_bericht(dienst.lies_ein(e, [ordner], fortschritt=_zeige_fortschritt))
     misslungen = 0
     for i, b in enumerate(blaetter, 1):
         typer.secho(txt("\nBlatt {i} von {gesamt}: {wunsch}", i=i, gesamt=len(blaetter), wunsch=b.wunsch), bold=True, fg="cyan")
@@ -244,7 +253,8 @@ def plan_laden(kuerzel: str, fassung: Annotated[str | None, typer.Option(help="z
         raise Fehler(txt("„{kuerzel}“ wurde nicht gefunden. „uebung plan faecher“ zeigt alle Kürzel.", kuerzel=kuerzel))
     if len(passend) > 1:
         raise Fehler(txt("Von {fach} gibt es mehrere Fassungen: {fassungen}. Bitte eine mit --fassung wählen.", fach=passend[0].fach, fassungen=', '.join(f.version for f in passend)))
-    p = dienst.lade_plan(ein.lade(), passend[0])
+    p = dienst.lade_plan(ein.lade(), passend[0], _zeige_fortschritt)
+    _zeige_fortschritt("")
     typer.secho(txt("{fach} ({version}): {zahl} Standards geladen.", fach=p.fach, version=p.version, zahl=sum(len(b.standards) for b in p.bereiche)), fg="green")
     for m in p.meldungen:
         typer.secho(f"  {m.ort}: {m.text}", fg="yellow")
@@ -254,8 +264,9 @@ def plan_laden(kuerzel: str, fassung: Annotated[str | None, typer.Option(help="z
 @meldet
 def plan_suchen(suche: str, fach: Fach, klasse: Klasse = ""):
     """Standards zu einem Thema finden."""
-    plan = bildungsplan.waehle_plan(bildungsplan.lade(ein.lade().pfad), fach)
-    treffer = bildungsplan.finde_standards(plan, suche, klasse, list(NIVEAUS), 10)
+    e = ein.lade()
+    plan = bildungsplan.waehle_plan(bildungsplan.lade(e.pfad), fach)
+    treffer = bildungsplan.finde_standards(plan, suche, klasse, list(NIVEAUS), 10, erzeugen.bedeutung(e))
     if not treffer:
         typer.echo(txt("Nichts gefunden."))
     for b in treffer:
@@ -308,6 +319,7 @@ def einstellen(
     limit: Annotated[float | None, typer.Option(min=0, help="höchstens so viele US-Dollar im Monat")] = None,
     layout: Annotated[str | None, typer.Option()] = None,
     sprache: Annotated[Literal["de", "en"] | None, typer.Option(help="Sprache der App: de oder en")] = None,
+    suche: Annotated[Literal["wort", "lokal"] | None, typer.Option(help="wort: nur gleiche Wörter; lokal: auch nach Bedeutung, mit einem Sprachmodell auf diesem Computer (lädt einmal etwa 210 MB)")] = None,
 ):
     """Einstellungen zeigen oder ändern."""
     e = ein.lade()
@@ -326,5 +338,8 @@ def einstellen(
         e.sprache = sprache
         setze_sprache(sprache)
     ein.speichere(e)
+    if suche:
+        e = dienst.stelle_suche_ein(e, suche, _zeige_fortschritt)
+        _zeige_fortschritt("")
     summe, anfragen = ein.kosten_monat()
-    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, limit=e.limit, kosten=geld(summe), anfragen=anfragen))
+    typer.echo(txt("Ordner:   {pfad}\nAnbieter: {anbieter}\nModell:   {modell}\nLayout:   {layout}\nSuche:    {suche}\nGrenze:   {limit:.2f} $ im Monat, verbraucht {kosten} in {anfragen} Anfragen", pfad=e.pfad, anbieter=e.anbieter, modell=e.modell, layout=e.layout, suche=e.suche, limit=e.limit, kosten=geld(summe), anfragen=anfragen))
