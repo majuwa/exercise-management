@@ -32,7 +32,7 @@ On Linux, start the real app with `uv run uebung start --browser`, unless GTK or
 
 ## Ideas behind the design
 
-1. **One paid call per worksheet or slide deck.** Everything that can be done locally is: reading files, search, checking results, typesetting. All levels come from one request. A second call happens only for missing tasks, and only once. The optional AI review is one more call.
+1. **One paid call per worksheet or slide deck.** Everything that can be done locally is: reading files, text recognition, search, checking results, typesetting, drawing, Word export. All levels come from one request. A second call happens only for missing tasks, and only once. The optional AI review is one more call. A whole lesson is the one exception with three.
 2. **Show before sending.** The teacher first sees the text of the request and its price. The prepared request is an object (`Vorhaben`). Its text is sent unchanged, together with the fixed rules and the JSON schema. A follow-up for missing tasks is sent without asking and is not part of the price shown, but the monthly limit is checked again.
 3. **The model returns data, not a document.** It fills a JSON schema with tasks and solutions. Our layout turns it into a PDF. That keeps answers short, lets teachers edit single tasks and lets schools change the look.
 4. **Do not trust the answer.** Each task is validated, simple arithmetic is recalculated with exact fractions, and unknown formulas are shown as text instead of being guessed. A wrong result is reported in the interface and on the solution sheet, but does not block anything. The teacher decides. The same holds for the findings of the AI review.
@@ -89,7 +89,11 @@ Two rules are tested in `tests/test_aufbau.py`: nothing below the interfaces imp
 | `ki.py` | Prompt, JSON schema, cost estimate, Eden AI and OpenRouter |
 | `pruefung.py` | AI review: request, reading, accepting and dismissing findings |
 | `sammlung.py` | The collection of tasks in SQLite |
-| `einlesen.py` | Text from PDF, DOCX, DOC, PPTX, PPT, MD and TXT, split into tasks |
+| `einlesen.py` | Text and pictures from PDF, DOCX, DOC, PPTX, PPT, MD, TXT and photos, split into tasks |
+| `bilder.py`, `ocr.py` | Pictures of tasks, and text recognition |
+| `ableiten.py` | Second group, retake, practice sheet, simple language |
+| `stunde.py` | Slides, worksheet and homework in one step |
+| `word.py` | Worksheet or exam as Word files |
 | `suche.py` | Word search (BM25 over word stems and parts of compounds), and combining it with the search by meaning |
 | `bedeutung.py` | Search by meaning: download the language model, compute and store vectors |
 | `bildungsplan.py` | Load the curriculum from the ministry's website, choose standards |
@@ -151,6 +155,21 @@ Slides take the same path. `Art` in `ki.py` bundles what differs: rules, schema,
 - **Fallback.** A text box with formulas is stored twice in the PowerPoint file, once with formulas and once with plain text, in `mc:AlternateContent`. `python-pptx` skips such boxes, so `einlesen.py` unwraps them before reading.
 - **Changed files.** `folien.json` holds the checksum of the last PowerPoint file the app wrote. If the file on disk differs, `speichere_folien` writes a new one next to it.
 
+### Pictures, drawings and scans
+
+The [design](../openspec/changes/add-pictures-and-diagrams/design.md) and the [design for scans](../openspec/changes/add-scan-reading/design.md) have the reasons.
+
+- **Pictures.** `einlesen.lies` stores each picture in the data folder (`bilder.py`) and leaves a marker `[Bild:<hash>]` in the task text. Requests and searches never contain the hash. A finished sheet copies its pictures into its own `bilder/` folder.
+- **Drawings** are data (`Figur`: kind, numbers, labels), validated in `modelle.py` and drawn only by `layouts/standard/zeichnen.typ`. Word export renders the same file to PNG. `mit_zusaetzen` in `ki.py` adds rules and schema only when drawings or pictures are on, so other requests cost the same as before.
+- **Recognised text.** `ocr.py` uses Apple Vision on macOS and Tesseract elsewhere. Tasks from it have `ungeprueft` set and are never chosen automatically, because scans can hold pupils' names. A text the teacher saved is not overwritten while the file is unchanged.
+- **Reader version.** Raise `LESER` in `einlesen.py` when reading finds more than before. Unchanged files are then read once again.
+
+### Sheets made from sheets, and lessons
+
+- `ableiten.py` makes a second group, a retake, a practice sheet or a simpler version from a finished `Blatt`. Answers name each task by `nr`. What must not change (points, lines, pictures, and for simpler language the solutions) is copied from the original, not trusted from the answer. Usable tasks of an incomplete answer are kept in `speicher/*.teil.json`.
+- `stunde.py` chains slides, worksheet and homework. The shown maximum includes one repeat per step and is checked against the monthly limit before the first request.
+- `word.py` writes Word files from the same data as the layout (`satz.daten`). `word.json` holds checksums, so that a file the teacher changed is not overwritten.
+
 ### AI review
 
 `dienst.pruefe` sends a finished `Blatt` or `Foliensatz` once more, with its own `Art`. The [design](../openspec/changes/add-ai-review/design.md) has the reasons.
@@ -197,7 +216,7 @@ Keep these when you change something:
 
 ## Common changes
 
-**Read another file format.** Add the extension to `FORMATE` and a branch in `lies_text` in `einlesen.py`. Return plain text with formulas as `$LaTeX$`. Put each paragraph on its own line, because tasks are recognised by how a line starts (`Aufgabe 1`, `1.`). Add a test in `test_einlesen.py`, and update the format lists in `cli.py`, `gui.py` and the manual. Unchanged files are skipped, so after changing a reader remove them with `uebung entfernen` and read them again.
+**Read another file format.** Add the extension to `FORMATE` and a branch in `lies` in `einlesen.py`. Return plain text with formulas as `$LaTeX$`. Put each paragraph on its own line, because tasks are recognised by how a line starts (`Aufgabe 1`, `1.`). Add a test in `test_einlesen.py`, and update the format lists in `cli.py`, `gui.py` and the manual. Unchanged files are skipped, so raise `LESER` after changing a reader.
 
 **Add an AI provider.** `Zugang` expects `GET /models` with a `data` list and an API compatible with OpenAI's chat completions, including JSON schema output.
 
@@ -242,6 +261,9 @@ New features and changed behaviour are planned with OpenSpec first, fixes are no
 | `test_arbeit.py` | Exams: points, grading key, layouts, command line and window |
 | `test_pruefung.py` | AI review: findings, settings, command line and window |
 | `test_modellwahl.py` | Choosing models: list, prices, separate review model, missing models |
+| `test_abbildungen.py`, `test_scan.py` | Pictures, drawings, scans and photos |
+| `test_ableiten.py`, `test_stunde.py`, `test_word.py` | Sheets made from sheets, lessons, Word |
+| `test_gui_neues.py` | These through the window |
 | `test_sprache.py` | Complete translations, switching the language |
 | `test_aufbau.py` | Direction of imports, nothing is paid for a missing layout |
 | `fenster.py` | Opens the real window. Run by hand or by CI on macOS |
@@ -270,7 +292,8 @@ Restart the demo and add `en` to the last command for the English pictures.
 - The search by meaning was measured with tasks and requests written for this purpose, on Linux. In that test the best task was right in 78 % of requests, with words alone in 28 %. Speed and memory on a Mac have not been measured.
 - The PowerPoint file has been opened with LibreOffice only, not with PowerPoint or Keynote. LibreOffice shows the plain text instead of the formulas.
 - The app does not check whether an exam fits its working time or has the same number of points at each level. It shows the totals.
-- Scans, images and drawings are not read, and slides contain none.
+- Text recognition of scans is weak for formulas, and has been tested with printed sample text only. On the Mac it runs in CI, not on a real teacher's scans. Vector drawings in PDFs and shapes in Word are not taken over. Slides contain no pictures or drawings.
+- How good the drawings, second groups and simpler versions are that a real model returns has not been tried. Word files have been checked with LibreOffice and python-docx, not with Word or Pages.
 - Curriculum versions that exist only as PDF cannot be loaded. The import depends on the structure of the ministry's website.
 - There is no Mac app bundle and no Canva import.
 
